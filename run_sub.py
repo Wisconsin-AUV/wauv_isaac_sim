@@ -24,6 +24,7 @@ app = SimulationApp(launch_config={
     "window_width": 1920, "window_height": 1080,
     "headless": True,
     "hide_ui": False,
+    "multi_gpu": False,
     },
     experience="/isaac-sim/apps/isaacsim.exp.full.streaming.kit",
 )
@@ -90,7 +91,6 @@ og.Controller.edit(
         ],
     },
 )
-
 
 
 
