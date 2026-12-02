@@ -120,18 +120,3 @@ cam.CreateClippingRangeAttr(Gf.Vec2f(0.01, 50.0))
 
 stage.GetRootLayer().Save()
 print("wrote", OUT_FILE)
-
-does the imu and depth sensor need rotation though?
-
-No, you’re right, they don’t need one, so I took both out again. The output is unchanged.
-
-Depth sensor: pressure has no direction. Only its height matters, so only its position does.
-Pixhawk IMU: ArduSub’s SITL JSON interface wants accel and gyro in the vehicle body frame, not the chip’s frame, so the sim never needs the board’s rotation. On the real sub, ArduSub’s AHRS_ORIENTATION parameter handles a rotated Pixhawk. The IMU’s position does still matter, because an IMU off the CoM feels extra acceleration when the sub spins.
-ZED IMU: it’s inside the ZED, so it follows the camera mount’s rotation automatically.
-Now only the two cameras carry _RPY. Their lines are the same as before, and the IMU and depth lines are just:
-
-IMU_POS = (0.0, 0.0, 0.03)                  # Pixhawk. Board rotation is AHRS_ORIENTATION in ArduSub
-DEPTH_POS = (-0.20, 0.0, 0.0)               # pressure sensor port. Pressure has no direction
-...
-add_mount(stage, "/AUV/sensors/imu", IMU_POS)
-add_mount(stage, "/AUV/sensors/depth", DEPTH_POS)
