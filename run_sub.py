@@ -10,10 +10,8 @@ import argparse
 import os
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--stage", default="/assets/wauv_pool.usda", help="root stage; test scene if missing")
-parser.add_argument("--zed-prim", default="/World/ZED_XM")
+parser.add_argument("--stage", default="/assets/world.usda", help="root stage; test scene if missing")
 parser.add_argument("--port", type=int, default=30000)
-parser.add_argument("--underwater", action="store_true", help="turn the ZED underwater filter on")
 args, _ = parser.parse_known_args()
 
 import numpy as np
@@ -21,7 +19,7 @@ import numpy as np
 # ---------------------------------------------------------------- physics
 G = 9.81
 HULL_PRIM = "/World/sixseven"
-
+ZED_PRIM = "/World/ZED_XM"
 # BlueROV2 Heavy published values
 MASS = 11.5 # [kg]
 INERTIA = np.array([0.16, 0.16, 0.16]) # Ixx Iyy Izz [kg m^2]
@@ -108,7 +106,7 @@ for ext in ("omni.kit.livestream.webrtc",
     enable_extension(ext)
 app.update()                                                 # let them start
 
-carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", args.underwater)
+carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", True)
 
 from isaacsim.core.api import World
 from isaacsim.core.api.objects import DynamicCuboid
@@ -135,15 +133,18 @@ else:
 stage = omni.usd.get_context().get_stage()
 
 # ZED X Mini: reference the shipped model so the stereo baseline/intrinsics are real.
-if not omni.usd.get_context().get_stage().GetPrimAtPath(args.zed_prim).IsValid():
-    define_prim(args.zed_prim)
-    prim = add_reference_to_stage(get_camera_usd_path("ZED_XM"), args.zed_prim)
-    select_lens_variant(prim.GetStage(), args.zed_prim, "ZED_XM")
-    XformPrim(args.zed_prim, positions=(0.0, 0.0, 1.0), reset_xform_op_properties=True)
+if not omni.usd.get_context().get_stage().GetPrimAtPath(ZED_PRIM).IsValid():
+    define_prim(ZED_PRIM)
+    prim = add_reference_to_stage(get_camera_usd_path("ZED_XM"), ZED_PRIM)
+    select_lens_variant(prim.GetStage(), ZED_PRIM, "ZED_XM")
+    XformPrim(ZED_PRIM, positions=(0.0, 0.0, 1.0), reset_xform_op_properties=True)
 
 
 
-
+import omni.usd
+stage = omni.usd.get_context().get_stage()
+if stage.GetPrimAtPath("/World/ZEDGraph"):
+    stage.RemovePrim("/World/ZEDGraph")
 
 og.Controller.edit(
     {"graph_path": "/World/ZEDGraph", "evaluator_name": "execution"},
@@ -154,7 +155,7 @@ og.Controller.edit(
         ],
         og.Controller.Keys.CONNECT: [("tick.outputs:tick", "zed.inputs:execIn")],
         og.Controller.Keys.SET_VALUES: [
-            ("zed.inputs:cameraPrim", [usdrt.Sdf.Path(args.zed_prim)]),
+            ("zed.inputs:cameraPrim", [usdrt.Sdf.Path(ZED_PRIM)]),
             ("zed.inputs:streamingPort", args.port),
         ],
     },
@@ -212,7 +213,7 @@ world.add_physics_callback("wauv_hydro", callback_fn=on_physics_step)
 # ---------------------------------------------------------------- start
 world.reset()
 world.play()
-print(f"[WAUV] running: ZED on port {args.port}, underwater={args.underwater}")
+print(f"[WAUV] running: ZED on port {args.port}")
 
 try:
     while app.is_running():
