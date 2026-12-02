@@ -4,7 +4,7 @@
     docker compose --profile run up sim-run
 
 Opens the pool stage (or a test scene), places a ZED X Mini, streams it to the ZED SDK
-on port 30000 and runs the sim loop. No physics/bridge yet.
+on port 30000 and runs the sim loop. Yes physics/bridge yet.
 """
 import argparse
 import os
@@ -17,6 +17,70 @@ parser.add_argument("--underwater", action="store_true", help="turn the ZED unde
 args, _ = parser.parse_known_args()
 
 import numpy as np
+
+# ---------------------------------------------------------------- physics
+G = 9.81
+HULL_PRIM = "/World/sixseven"
+
+# BlueROV2 Heavy published values
+MASS = 11.5 # [kg]
+INERTIA = np.array([0.16, 0.16, 0.16]) # Ixx Iyy Izz [kg m^2]
+BUOYANCY = 114.8 # [N]
+COB = np.array([0.0, 0.0, 0.02]) #[m]
+ADDED_MASS = np.array([5.5, 12.7, 14.57, 0.12, 0.12, 0.12])
+LIN_DAMP = np.array([4.03, 6.22, 5.18, 0.07, 0.07, 0.07])
+QUAD_DAMP = np.array([18.18, 21.66, 36.99, 1.55, 1.55, 1.55])
+CURRENT_WORLD = np.array([0.0, 0.0, 0.0]) # water current, world frame [m/s]
+
+# thruster positions, in ArduSub's motor order. Positions are from the CoM [m]
+# TODO add in real values (keep updated)
+THR_POS = np.array([
+    [ 0.156, -0.111, 0.0], [ 0.156, 0.111, 0.0], [-0.156, -0.111, 0.0], [-0.156, 0.111, 0.0],
+    [ 0.120, -0.218, 0.085], [ 0.120, 0.218, 0.085], [-0.120, -0.218, 0.085], [-0.120, 0.218, 0.085],
+])
+
+THR_DIR = np.array([
+    [1, 1, 0], [1, -1, 0], [1, -1, 0], [1, 1, 0],
+    [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1],
+], float)
+
+THR_DIR /= np.linalg.norm(THR_DIR, axis=1, keepdims=True)
+
+# T200 thrust [N] vs command V in [-1, 1] (von Benzon et al. 2022)
+THR_POLY = [-140.3, 0, 389.9, 0, -404.1, 0, 176.0, 0, 8.9, 0]
+
+TEST_PWM = np.full(8, 1500.0)
+
+def thruster_wrench(pwm):
+    "Take in the pwm for each thruster and output overall wrench [Fx Fy Fz Tx Ty Tz]"
+
+    # convert pwm from Ardusub to v command
+    v = np.clip((np.asarray(pwm,float) - 1500.0) / 400.0, -1.0, 1.0)
+
+    # force vector (THR_DIR as a vector) for each thruster
+    f = np.polyval(THR_POLY,v)[:, None] * THR_DIR
+
+    # sum forces and torques for overall wrench
+    return np.concatenate([f.sum(0), np.cross(THR_POS, f).sum(0)])
+
+def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr):
+    "Fossen model forward time step with pseudo-implicit added mass"
+
+    nu = np.concatenate([v_b - current_b, w_b])
+    damping = -(LIN_DAMP + QUAD_DAMP * np.abs(nu)) * nu
+
+    f_weight = R_wb.T @ np.array([0.0, 0.0, -MASS * G])
+    f_buoy = R_wb.T @ np.array([0.0, 0.0, BUOYANCY])
+    restoring = np.concatenate([f_weight + f_buoy, np.cross(COB, f_buoy)])
+
+    scale = np.concatenate([MASS / (MASS + ADDED_MASS[:3]), INERTIA / (INERTIA + ADDED_MASS[3:])])
+
+    return (damping + restoring + tau_thr) * scale
+
+# ADJUST PHYSICS HERE
+PHYSICS = fossen_wrench 
+
+# ---------------------------------------------------------------- Isaac setup
 from isaacsim import SimulationApp
 
 app = SimulationApp(launch_config={
@@ -47,12 +111,14 @@ app.update()                                                 # let them start
 carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", args.underwater)
 
 from isaacsim.core.api import World
+from isaacsim.core.api.objects import DynamicCuboid
 from isaacsim.core.experimental.objects import DomeLight, GroundPlane
 from isaacsim.core.experimental.prims import XformPrim
 from isaacsim.core.experimental.utils.stage import add_reference_to_stage, define_prim
+from isaacsim.core.prims import RigidPrim
 from isaacsim.core.utils.stage import is_stage_loading, open_stage
+from pxr import Gf, PhysxSchema, UsdPhysics
 from sl.sensor.camera.utils import get_camera_usd_path, select_lens_variant
-
 
 # ---------------------------------------------------------------- scene
 
@@ -65,6 +131,8 @@ else:
     carb.log_warn(f"[WAUV] {args.stage} not found: building a test scene")
     DomeLight("/World/DomeLight").set_intensities(500)
     GroundPlane("/World/Ground", sizes=50.0)
+
+stage = omni.usd.get_context().get_stage()
 
 # ZED X Mini: reference the shipped model so the stereo baseline/intrinsics are real.
 if not omni.usd.get_context().get_stage().GetPrimAtPath(args.zed_prim).IsValid():
@@ -94,9 +162,54 @@ og.Controller.edit(
 
 
 
-
-
+# ---------------------------------------------------------------- vehicle
 world = World(stage_units_in_meters=1.0, physics_dt=1.0 / 240.0, rendering_dt=1.0 / 30.0)
+
+# No sub prim yet, box stand-in
+DynamicCuboid(HULL_PRIM, name="wauv_hull", size=1.0,
+              scale=np.array([0.457, 0.575, 0.254]), position=np.array([1.0, 0.0, 0.5]), mass=MASS)
+
+hull_prim = stage.GetPrimAtPath(HULL_PRIM)
+
+mass_api = UsdPhysics.MassAPI.Apply(hull_prim) # make PhysX agree with the constants
+mass_api.CreateMassAttr(MASS)
+mass_api.CreateDiagonalInertiaAttr(Gf.Vec3f(*map(float, INERTIA)))
+mass_api.CreateCenterOfMassAttr(Gf.Vec3f(0.0, 0.0, 0.0))
+
+rb_api = PhysxSchema.PhysxRigidBodyAPI.Apply(hull_prim) # the physics function does this
+rb_api.CreateDisableGravityAttr(True)
+rb_api.CreateLinearDampingAttr(0.0)
+rb_api.CreateAngularDampingAttr(0.0) # PhysX default is 0.05
+
+hull = RigidPrim(HULL_PRIM, name="wauv_hull_view")
+world.scene.add(hull)
+
+def quat_wxyz_to_R(q):
+    w, x, y, z = q
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+        [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+        [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+    ])
+
+def on_physics_step(dt):
+    """Runs before every 1/240 s PhysX step. PhysX clears applied forces after each step."""
+    pos, quat = hull.get_world_poses()
+    R = quat_wxyz_to_R(np.asarray(quat[0], float))
+    v_b = R.T @ np.asarray(hull.get_linear_velocities()[0], float)
+    w_b = R.T @ np.asarray(hull.get_angular_velocities()[0], float)
+
+    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(TEST_PWM))
+
+    hull.apply_forces_and_torques_at_pos(
+        forces=(R @ wrench_b[:3])[None], torques=(R @ wrench_b[3:])[None],
+        positions=np.asarray(pos, float), is_global=True)
+
+world.add_physics_callback("wauv_hydro", callback_fn=on_physics_step)
+
+
+
+# ---------------------------------------------------------------- start
 world.reset()
 world.play()
 print(f"[WAUV] running: ZED on port {args.port}, underwater={args.underwater}")
