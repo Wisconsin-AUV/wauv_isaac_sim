@@ -32,6 +32,7 @@ x-sim: &sim
     - ./assets:/assets                                           # USDs
     - isaac-cache:/isaac-sim/kit/cache                           # shader cache
     - isaac-ov-cache:/root/.cache/ov
+    - ./extern:/extern:ro
 
 services:
   sim:                       # EDITOR: Isaac GUI over WebRTC, for building scenes

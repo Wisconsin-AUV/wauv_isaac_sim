@@ -3,23 +3,32 @@
 
     docker compose --profile run up sim-run
 
-Opens the pool stage (or a test scene), places a ZED X Mini, streams it to the ZED SDK
-on port 30000 and runs the sim loop. Yes physics/bridge yet.
+Opens the pool stage (or a test scene), loads auv.usda, streams the ZED X Mini to the ZED SDK
+on port 30000 and runs physics in lockstep with ArduSub SITL (JSON, UDP 9002).
 """
 import argparse
+import json
 import os
+import socket
+import struct
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--stage", default="/assets/world.usda", help="root stage; test scene if missing")
+parser.add_argument("--auv", default="/assets/auv.usda")
 parser.add_argument("--port", type=int, default=30000)
+parser.add_argument("--sitl-port", type=int, default=9002)
 args, _ = parser.parse_known_args()
 
 import numpy as np
 
 # ---------------------------------------------------------------- physics
 G = 9.81
-HULL_PRIM = "/World/sixseven"
-ZED_PRIM = "/World/ZED_XM"
+HULL_PRIM = "/World/AUV"
+ZED_PRIM = "/World/AUV/zed/ZED_XM"
+SPAWN = (0.0, 0.0, -0.5)  # TODO pool
+SURFACE_Z = 0.0  # TODO world z of the pool water surface
+PHYSICS_HZ = 240
+RENDER_EVERY = 8  # 240 / 8 = 30 fps
 # BlueROV2 Heavy published values
 MASS = 11.5 # [kg]
 INERTIA = np.array([0.16, 0.16, 0.16]) # Ixx Iyy Izz [kg m^2]
@@ -47,7 +56,7 @@ THR_DIR /= np.linalg.norm(THR_DIR, axis=1, keepdims=True)
 # T200 thrust [N] vs command V in [-1, 1] (von Benzon et al. 2022)
 THR_POLY = [-140.3, 0, 389.9, 0, -404.1, 0, 176.0, 0, 8.9, 0]
 
-TEST_PWM = np.full(8, 1500.0)
+pwm = np.full(8, 1500.0)  # latest from SITL
 
 def thruster_wrench(pwm):
     "Take in the pwm for each thruster and output overall wrench [Fx Fy Fz Tx Ty Tz]"
@@ -76,7 +85,7 @@ def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr):
     return (damping + restoring + tau_thr) * scale
 
 # ADJUST PHYSICS HERE
-PHYSICS = fossen_wrench 
+PHYSICS = fossen_wrench
 
 # ---------------------------------------------------------------- Isaac setup
 from isaacsim import SimulationApp
@@ -91,7 +100,7 @@ app = SimulationApp(launch_config={
     experience="/isaac-sim/apps/isaacsim.exp.full.streaming.kit",
 )
 
-import carb 
+import carb
 import omni.graph.core as og
 import omni.kit.app
 import omni.usd
@@ -109,18 +118,15 @@ app.update()                                                 # let them start
 carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", True)
 
 from isaacsim.core.api import World
-from isaacsim.core.api.objects import DynamicCuboid
 from isaacsim.core.experimental.objects import DomeLight, GroundPlane
 from isaacsim.core.experimental.prims import XformPrim
-from isaacsim.core.experimental.utils.stage import add_reference_to_stage, define_prim
+from isaacsim.core.experimental.utils.stage import add_reference_to_stage
 from isaacsim.core.prims import RigidPrim
 from isaacsim.core.utils.stage import is_stage_loading, open_stage
-from pxr import Gf, PhysxSchema, UsdPhysics
-from sl.sensor.camera.utils import get_camera_usd_path, select_lens_variant
+from sl.sensor.camera.utils import select_lens_variant
+from wauv_sim.sensors import Imu, depth_offset, depth_down
 
 # ---------------------------------------------------------------- scene
-
-
 if os.path.isfile(args.stage):
     open_stage(args.stage)
     while is_stage_loading():
@@ -132,17 +138,12 @@ else:
 
 stage = omni.usd.get_context().get_stage()
 
-# ZED X Mini: reference the shipped model so the stereo baseline/intrinsics are real.
-if not omni.usd.get_context().get_stage().GetPrimAtPath(ZED_PRIM).IsValid():
-    define_prim(ZED_PRIM)
-    prim = add_reference_to_stage(get_camera_usd_path("ZED_XM"), ZED_PRIM)
-    select_lens_variant(prim.GetStage(), ZED_PRIM, "ZED_XM")
-    XformPrim(ZED_PRIM, positions=(0.0, 0.0, 1.0), reset_xform_op_properties=True)
+# sub: rigid body, collision box, ZED X Mini, pixhawk imu, depth sensor (built by assets/build_sub.py)
+if not stage.GetPrimAtPath(HULL_PRIM).IsValid():
+    add_reference_to_stage(args.auv, HULL_PRIM)
+XformPrim(HULL_PRIM, positions=SPAWN, reset_xform_op_properties=True)
+select_lens_variant(stage, ZED_PRIM, "ZED_XM")
 
-
-
-import omni.usd
-stage = omni.usd.get_context().get_stage()
 if stage.GetPrimAtPath("/World/ZEDGraph"):
     stage.RemovePrim("/World/ZEDGraph")
 
@@ -161,29 +162,13 @@ og.Controller.edit(
     },
 )
 
-
-
 # ---------------------------------------------------------------- vehicle
-world = World(stage_units_in_meters=1.0, physics_dt=1.0 / 240.0, rendering_dt=1.0 / 30.0)
-
-# No sub prim yet, box stand-in
-DynamicCuboid(HULL_PRIM, name="wauv_hull", size=1.0,
-              scale=np.array([0.457, 0.575, 0.254]), position=np.array([1.0, 0.0, 0.5]), mass=MASS)
-
-hull_prim = stage.GetPrimAtPath(HULL_PRIM)
-
-mass_api = UsdPhysics.MassAPI.Apply(hull_prim) # make PhysX agree with the constants
-mass_api.CreateMassAttr(MASS)
-mass_api.CreateDiagonalInertiaAttr(Gf.Vec3f(*map(float, INERTIA)))
-mass_api.CreateCenterOfMassAttr(Gf.Vec3f(0.0, 0.0, 0.0))
-
-rb_api = PhysxSchema.PhysxRigidBodyAPI.Apply(hull_prim) # the physics function does this
-rb_api.CreateDisableGravityAttr(True)
-rb_api.CreateLinearDampingAttr(0.0)
-rb_api.CreateAngularDampingAttr(0.0) # PhysX default is 0.05
+world = World(stage_units_in_meters=1.0, physics_dt=1.0 / PHYSICS_HZ, rendering_dt=RENDER_EVERY / PHYSICS_HZ)
 
 hull = RigidPrim(HULL_PRIM, name="wauv_hull_view")
 world.scene.add(hull)
+imu = Imu(HULL_PRIM + "/imu")
+DEPTH_OFF = depth_offset(stage, HULL_PRIM + "/depth")
 
 def quat_wxyz_to_R(q):
     w, x, y, z = q
@@ -194,13 +179,13 @@ def quat_wxyz_to_R(q):
     ])
 
 def on_physics_step(dt):
-    """Runs before every 1/240 s PhysX step. PhysX clears applied forces after each step."""
+    """Runs before every PhysX step. PhysX clears applied forces after each step."""
     pos, quat = hull.get_world_poses()
     R = quat_wxyz_to_R(np.asarray(quat[0], float))
     v_b = R.T @ np.asarray(hull.get_linear_velocities()[0], float)
     w_b = R.T @ np.asarray(hull.get_angular_velocities()[0], float)
 
-    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(TEST_PWM))
+    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(pwm))
 
     hull.apply_forces_and_torques_at_pos(
         forces=(R @ wrench_b[:3])[None], torques=(R @ wrench_b[3:])[None],
@@ -208,15 +193,51 @@ def on_physics_step(dt):
 
 world.add_physics_callback("wauv_hydro", callback_fn=on_physics_step)
 
+# ---------------------------------------------------------------- ardusub sitl (JSON)
+# world frame: x north, y west, z up  ->  NED = (x, -y, -z)
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.bind(("", args.sitl_port))
 
+def sitl_state(t):
+    pos, quat = hull.get_world_poses()
+    pos, q = np.asarray(pos[0], float), np.asarray(quat[0], float)
+    vel = np.asarray(hull.get_linear_velocities()[0], float)
+    gyro, accel = imu.read()
+    down = SURFACE_Z + depth_down(pos, quat_wxyz_to_R(q), DEPTH_OFF)
+    return {
+        "timestamp": t,
+        "imu": {"gyro": gyro.tolist(), "accel_body": accel.tolist()},
+        "position": [pos[0], -pos[1], down],
+        "quaternion": [q[0], q[1], -q[2], -q[3]],
+        "velocity": [vel[0], -vel[1], -vel[2]],
+    }
 
 # ---------------------------------------------------------------- start
 world.reset()
+imu.initialize()
 world.play()
-print(f"[WAUV] running: ZED on port {args.port}")
+print(f"[WAUV] running: ZED on port {args.port}, waiting for SITL on {args.sitl_port}")
 
+t, step, sitl = 0.0, 0, None
 try:
     while app.is_running():
-        world.step(render=True)
+        sock.settimeout(0.01 if sitl is None else 1.0)       # lockstep once SITL is connected
+        try:
+            data, addr = sock.recvfrom(100)
+        except socket.timeout:
+            data, addr = None, None                          # no SITL: keep stepping
+        sitl = addr
+
+        if data and len(data) == 40:
+            magic, rate, count, *servo = struct.unpack("HHI16H", data)
+            if magic == 18458:
+                pwm = np.array(servo[:8], float)
+
+        step += 1
+        world.step(render=step % RENDER_EVERY == 0)
+        t += 1.0 / PHYSICS_HZ
+
+        if addr:
+            sock.sendto(("\n" + json.dumps(sitl_state(t), separators=(",", ":")) + "\n").encode(), addr)
 finally:
     app.close()
