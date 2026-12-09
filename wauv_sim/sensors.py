@@ -1,23 +1,18 @@
 import numpy as np
+from isaacsim.sensors.experimental.physics import IMUSensor
 
 FLU_TO_FRD = np.diag([1.0, -1.0, -1.0])
 
 
 class Imu:
-    "Pixhawk IMU for ArduSub SITL JSON (FRD). Noise/redundancy is done by SITL."
+    "Pixhawk IMU (Isaac IMU prim from build_sub.py), FRD for ArduSub SITL JSON. Noise is done by SITL."
 
     def __init__(self, path="/World/AUV/imu"):
-        from isaacsim.sensors.physics import IMUSensor
-        self.imu = IMUSensor(prim_path=path, name="pixhawk_imu")
-
-    def initialize(self):
-        self.imu.initialize()
+        self.imu = IMUSensor(path)
 
     def read(self):
-        f = self.imu.get_current_frame(read_gravity=True)
-        gyro = FLU_TO_FRD @ np.asarray(f["ang_vel"], float)
-        accel = FLU_TO_FRD @ np.asarray(f["lin_acc"], float)
-        return gyro, accel
+        d = self.imu.get_data(read_gravity=True)  # specific force: +g up at rest
+        return FLU_TO_FRD @ d["angular_velocity"], FLU_TO_FRD @ d["linear_acceleration"]
 
 
 def depth_offset(stage, path="/World/AUV/depth"):

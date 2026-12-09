@@ -10,6 +10,8 @@ ADDED_MASS = np.array([5.5, 12.7, 14.57, 0.12, 0.12, 0.12])
 LIN_DAMP = np.array([4.03, 6.22, 5.18, 0.07, 0.07, 0.07])
 QUAD_DAMP = np.array([18.18, 21.66, 36.99, 1.55, 1.55, 1.55])
 CURRENT_WORLD = np.array([0.0, 0.0, 0.0]) # water current, world frame [m/s]
+SURFACE_Z = 0.0
+HULL_BOX = np.array([0.457, 0.575, 0.254])
 
 # thruster positions from the CoM [m], FLU (x fwd, y left, z up), ArduSub motor order
 # TODO add in real values (keep updated)
@@ -55,19 +57,28 @@ def thruster_wrench(pwm):
     return np.concatenate([f.sum(0), np.cross(THR_POS, f).sum(0)])
 
 
-def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr):
-    "Fossen model forward time step with pseudo-implicit added mass"
+def submerged(R_wb, z):
+    "Fraction of the hull box below the flat water surface at SURFACE_Z"
+    h = 0.5 * np.abs(R_wb[2]) @ HULL_BOX  # half-height of the tilted box in world z
+    return float(np.clip((SURFACE_Z - (z - h)) / (2 * h), 0.0, 1.0))
+
+
+def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr, z):
+    "Fossen model forward time step with pseudo-implicit added mass, scaled by how much is underwater"
+
+    s = submerged(R_wb, z)
 
     nu = np.concatenate([v_b - current_b, w_b])
-    damping = -(LIN_DAMP + QUAD_DAMP * np.abs(nu)) * nu
+    damping = -s * (LIN_DAMP + QUAD_DAMP * np.abs(nu)) * nu
 
     f_weight = R_wb.T @ np.array([0.0, 0.0, -MASS * G])
-    f_buoy = R_wb.T @ np.array([0.0, 0.0, BUOYANCY])
+    f_buoy = R_wb.T @ np.array([0.0, 0.0, s * BUOYANCY])
     restoring = np.concatenate([f_weight + f_buoy, np.cross(COB, f_buoy)])
 
-    scale = np.concatenate([MASS / (MASS + ADDED_MASS[:3]), INERTIA / (INERTIA + ADDED_MASS[3:])])
+    added = s * ADDED_MASS
+    scale = np.concatenate([MASS / (MASS + added[:3]), INERTIA / (INERTIA + added[3:])])
 
-    return (damping + restoring + tau_thr) * scale
+    return (damping + restoring + s * tau_thr) * scale
 
 
 # ADJUST PHYSICS HERE

@@ -15,7 +15,7 @@ import struct
 import numpy as np
 from isaacsim import SimulationApp
 
-from wauv_sim.physics import CURRENT_WORLD, PHYSICS, quat_wxyz_to_R, thruster_wrench
+from wauv_sim.physics import CURRENT_WORLD, PHYSICS, SURFACE_Z, quat_wxyz_to_R, thruster_wrench
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--stage", default="/assets/world.usda", help="root stage; test scene if missing")
@@ -65,7 +65,6 @@ carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", Tr
 HULL_PRIM = "/World/AUV"
 ZED_PRIM = "/World/AUV/zed/ZED_XM"
 SPAWN = (0.0, 0.0, -0.5)  # pool center, 0.5 m deep
-SURFACE_Z = 0.0  # world.usda puts the water surface at z = 0
 PHYSICS_HZ = 240
 RENDER_EVERY = 8  # 240 / 8 = 30 fps
 
@@ -122,7 +121,7 @@ def on_physics_step(dt):
     v_b = R.T @ np.asarray(hull.get_linear_velocities()[0], float)
     w_b = R.T @ np.asarray(hull.get_angular_velocities()[0], float)
 
-    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(pwm))
+    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(pwm), float(np.asarray(pos)[0, 2]))
 
     hull.apply_forces_and_torques_at_pos(
         forces=(R @ wrench_b[:3])[None], torques=(R @ wrench_b[3:])[None],
@@ -151,13 +150,16 @@ def sitl_state(t):
 
 # ---------------------------------------------------------------- start
 world.reset()
-imu.initialize()
 world.play()
 print(f"[WAUV] running: ZED on port {args.port}, waiting for SITL on {args.sitl_port}")
 
 t, step, sitl = 0.0, 0, None
 try:
     while app.is_running():
+        if not world.is_playing():                           # paused/stopped from the GUI: don't touch physics
+            app.update()
+            continue
+
         sock.settimeout(0.01 if sitl is None else 1.0)       # lockstep once SITL is connected
         try:
             data, addr = sock.recvfrom(100)
