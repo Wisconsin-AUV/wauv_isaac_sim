@@ -30,9 +30,10 @@ x-sim: &sim
     - ./run_sub.py:/wauv/run_sub.py
     - ./config:/wauv/config
     - ./assets:/assets                                           # USDs
+    - ./extern:/extern:ro
+    - ./docker/ov-data:/root/.local/share/ov/data
     - isaac-cache:/isaac-sim/kit/cache                           # shader cache
     - isaac-ov-cache:/root/.cache/ov
-    - ./extern:/extern:ro
 
 services:
   sim:                       # EDITOR: Isaac GUI over WebRTC, for building scenes
@@ -47,7 +48,6 @@ services:
       - |
         export LD_LIBRARY_PATH="$${LD_LIBRARY_PATH}:/isaac-sim/exts/isaacsim.ros2.core/jazzy/lib"
         exec ./python.sh /wauv/run_sub.py
-      - ./docker/ov-data:/root/.local/share/ov/data
 
   ros:
     <<: *common

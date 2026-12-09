@@ -1,0 +1,66 @@
+#usda 1.0
+(
+    defaultPrim = "AUV"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "AUV" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "PhysxRigidBodyAPI"]
+)
+{
+    point3f physics:centerOfMass = (0, 0, 0)
+    float3 physics:diagonalInertia = (0.16, 0.16, 0.16)
+    float physics:mass = 11.5
+    custom float physxRigidBody:angularDamping = 0
+    custom bool physxRigidBody:disableGravity = 1
+    custom float physxRigidBody:linearDamping = 0
+
+    def Xform "visual"
+    {
+        float3 xformOp:scale = (0.001, 0.001, 0.001)
+        double3 xformOp:translate = (-0, -0, -0)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+    }
+
+    def Cube "collision" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {
+        uniform token purpose = "guide"
+        double size = 1
+        float3 xformOp:scale = (0.457, 0.575, 0.254)
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Xform "zed"
+    {
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:translate = (0.2, 0, 0.05)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+
+        def "ZED_XM" (
+            prepend references = @../extern/zed-isaac-sim/exts/sl.sensor.camera/data/usd/ZED_XM.usdc@
+        )
+        {
+        }
+    }
+
+    def IsaacImuSensor "imu"
+    {
+        custom bool enabled = 1
+        custom float sensorPeriod = -1
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:translate = (0, 0, 0.03)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+
+    def Xform "depth"
+    {
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:translate = (-0.15, 0, -0.05)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+    }
+}
+

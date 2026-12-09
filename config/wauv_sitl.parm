@@ -1,0 +1,24 @@
+# no GPS
+GPS1_TYPE,0
+SIM_GPS1_ENABLE,0        # master; on Sub-4.5 and older use SIM_GPS_DISABLE,1
+
+# VIO in over MAVLink (MAVROS odometry -> ODOMETRY msg)
+VISO_TYPE,1
+VISO_POS_X,0.20          # camera offset from CoM, body FRD [m] = ZED_POS with y,z flipped
+VISO_POS_Y,0.0
+VISO_POS_Z,-0.05
+VISO_ORIENT,0            # camera faces forward
+VISO_DELAY_MS,100         # cuVSLAM latency, tune
+
+# EKF sources
+EK3_SRC1_POSXY,6         # ExternalNav
+EK3_SRC1_VELXY,6         # ExternalNav (needs velocity in the msg; else 0)
+EK3_SRC1_POSZ,1          # Baro = depth sensor
+EK3_SRC1_VELZ,0
+EK3_SRC1_YAW,6           # ExternalNav, so yaw and position share one frame
+
+# from before
+SIM_RATE_HZ,240
+SIM_IMU_COUNT,3
+SIM_BARO_COUNT,1
+SIM_BARO_RND,0.003

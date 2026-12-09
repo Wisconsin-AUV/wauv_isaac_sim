@@ -12,83 +12,17 @@ import os
 import socket
 import struct
 
+import numpy as np
+from isaacsim import SimulationApp
+
+from wauv_sim.physics import CURRENT_WORLD, PHYSICS, quat_wxyz_to_R, thruster_wrench
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--stage", default="/assets/world.usda", help="root stage; test scene if missing")
 parser.add_argument("--auv", default="/assets/auv.usda")
 parser.add_argument("--port", type=int, default=30000)
 parser.add_argument("--sitl-port", type=int, default=9002)
 args, _ = parser.parse_known_args()
-
-import numpy as np
-
-# ---------------------------------------------------------------- physics
-G = 9.81
-HULL_PRIM = "/World/AUV"
-ZED_PRIM = "/World/AUV/zed/ZED_XM"
-SPAWN = (0.0, 0.0, -0.5)  # TODO pool
-SURFACE_Z = 0.0  # TODO world z of the pool water surface
-PHYSICS_HZ = 240
-RENDER_EVERY = 8  # 240 / 8 = 30 fps
-# BlueROV2 Heavy published values
-MASS = 11.5 # [kg]
-INERTIA = np.array([0.16, 0.16, 0.16]) # Ixx Iyy Izz [kg m^2]
-BUOYANCY = 114.8 # [N]
-COB = np.array([0.0, 0.0, 0.02]) #[m]
-ADDED_MASS = np.array([5.5, 12.7, 14.57, 0.12, 0.12, 0.12])
-LIN_DAMP = np.array([4.03, 6.22, 5.18, 0.07, 0.07, 0.07])
-QUAD_DAMP = np.array([18.18, 21.66, 36.99, 1.55, 1.55, 1.55])
-CURRENT_WORLD = np.array([0.0, 0.0, 0.0]) # water current, world frame [m/s]
-
-# thruster positions, in ArduSub's motor order. Positions are from the CoM [m]
-# TODO add in real values (keep updated)
-THR_POS = np.array([
-    [ 0.156, -0.111, 0.0], [ 0.156, 0.111, 0.0], [-0.156, -0.111, 0.0], [-0.156, 0.111, 0.0],
-    [ 0.120, -0.218, 0.085], [ 0.120, 0.218, 0.085], [-0.120, -0.218, 0.085], [-0.120, 0.218, 0.085],
-])
-
-THR_DIR = np.array([
-    [1, 1, 0], [1, -1, 0], [1, -1, 0], [1, 1, 0],
-    [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1],
-], float)
-
-THR_DIR /= np.linalg.norm(THR_DIR, axis=1, keepdims=True)
-
-# T200 thrust [N] vs command V in [-1, 1] (von Benzon et al. 2022)
-THR_POLY = [-140.3, 0, 389.9, 0, -404.1, 0, 176.0, 0, 8.9, 0]
-
-pwm = np.full(8, 1500.0)  # latest from SITL
-
-def thruster_wrench(pwm):
-    "Take in the pwm for each thruster and output overall wrench [Fx Fy Fz Tx Ty Tz]"
-
-    # convert pwm from Ardusub to v command
-    v = np.clip((np.asarray(pwm,float) - 1500.0) / 400.0, -1.0, 1.0)
-
-    # force vector (THR_DIR as a vector) for each thruster
-    f = np.polyval(THR_POLY,v)[:, None] * THR_DIR
-
-    # sum forces and torques for overall wrench
-    return np.concatenate([f.sum(0), np.cross(THR_POS, f).sum(0)])
-
-def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr):
-    "Fossen model forward time step with pseudo-implicit added mass"
-
-    nu = np.concatenate([v_b - current_b, w_b])
-    damping = -(LIN_DAMP + QUAD_DAMP * np.abs(nu)) * nu
-
-    f_weight = R_wb.T @ np.array([0.0, 0.0, -MASS * G])
-    f_buoy = R_wb.T @ np.array([0.0, 0.0, BUOYANCY])
-    restoring = np.concatenate([f_weight + f_buoy, np.cross(COB, f_buoy)])
-
-    scale = np.concatenate([MASS / (MASS + ADDED_MASS[:3]), INERTIA / (INERTIA + ADDED_MASS[3:])])
-
-    return (damping + restoring + tau_thr) * scale
-
-# ADJUST PHYSICS HERE
-PHYSICS = fossen_wrench
-
-# ---------------------------------------------------------------- Isaac setup
-from isaacsim import SimulationApp
 
 app = SimulationApp(launch_config={
     "width": 1280, "height": 720,
@@ -100,6 +34,7 @@ app = SimulationApp(launch_config={
     experience="/isaac-sim/apps/isaacsim.exp.full.streaming.kit",
 )
 
+# Isaac modules only exist once SimulationApp is running
 import carb
 import omni.graph.core as og
 import omni.kit.app
@@ -115,8 +50,6 @@ for ext in ("omni.kit.livestream.webrtc",
     enable_extension(ext)
 app.update()                                                 # let them start
 
-carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", True)
-
 from isaacsim.core.api import World
 from isaacsim.core.experimental.objects import DomeLight, GroundPlane
 from isaacsim.core.experimental.prims import XformPrim
@@ -125,6 +58,18 @@ from isaacsim.core.prims import RigidPrim
 from isaacsim.core.utils.stage import is_stage_loading, open_stage
 from sl.sensor.camera.utils import select_lens_variant
 from wauv_sim.sensors import Imu, depth_offset, depth_down
+
+carb.settings.get_settings().set("/exts/sl.sensor.camera/underwater/enabled", True)
+
+# ---------------------------------------------------------------- config
+HULL_PRIM = "/World/AUV"
+ZED_PRIM = "/World/AUV/zed/ZED_XM"
+SPAWN = (0.0, 0.0, -0.5)  # pool center, 0.5 m deep
+SURFACE_Z = 0.0  # world.usda puts the water surface at z = 0
+PHYSICS_HZ = 240
+RENDER_EVERY = 8  # 240 / 8 = 30 fps
+
+pwm = np.full(8, 1500.0)  # latest from SITL
 
 # ---------------------------------------------------------------- scene
 if os.path.isfile(args.stage):
@@ -169,14 +114,6 @@ hull = RigidPrim(HULL_PRIM, name="wauv_hull_view")
 world.scene.add(hull)
 imu = Imu(HULL_PRIM + "/imu")
 DEPTH_OFF = depth_offset(stage, HULL_PRIM + "/depth")
-
-def quat_wxyz_to_R(q):
-    w, x, y, z = q
-    return np.array([
-        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
-        [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
-        [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
-    ])
 
 def on_physics_step(dt):
     """Runs before every PhysX step. PhysX clears applied forces after each step."""
@@ -234,7 +171,9 @@ try:
                 pwm = np.array(servo[:8], float)
 
         step += 1
-        world.step(render=step % RENDER_EVERY == 0)
+        world.step(render=False)                             # exactly one physics step
+        if step % RENDER_EVERY == 0:
+            world.render()                                   # render without stepping physics
         t += 1.0 / PHYSICS_HZ
 
         if addr:

@@ -29,6 +29,20 @@ RUN echo "source /opt/ros/humble/setup.bash" >> /root/.bashrc \
  && echo "source /opt/zed_ws/install/setup.bash" >> /root/.bashrc \
  && echo '[ -f /workspace/install/setup.bash ] && source /workspace/install/setup.bash' >> /root/.bashrc
 
+# MAVROS
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential python3-dev ros-humble-mavros ros-humble-mavros-extras \
+    && rm -rf /var/lib/apt/lists/* \
+    && /opt/ros/humble/lib/mavros/install_geographiclib_datasets.sh
+
+# ArduSub SITL
+RUN pip3 install empy==3.3.4 pexpect future pymavlink MAVProxy \
+    && git clone --depth 1 --recurse-submodules --shallow-submodules \
+       https://github.com/ArduPilot/ardupilot.git /opt/ardupilot \
+    && cd /opt/ardupilot && ./waf configure --board sitl && ./waf sub
+ENV PATH=/opt/ardupilot/Tools/autotest:$PATH
+
+
 WORKDIR /workspace
 CMD ["bash"]
 
