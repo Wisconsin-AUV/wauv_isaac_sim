@@ -18,7 +18,7 @@ def Xform "AUV" (
 
     def Xform "visual"
     {
-        float3 xformOp:scale = (0.001, 0.001, 0.001)
+        float3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-0, -0, -0)
         uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
     }

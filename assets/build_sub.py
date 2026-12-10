@@ -4,14 +4,14 @@ import os
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAD_FILE = "sim_sub.usd"
+CAD_FILE = "simub.usd"
 ZED_USD = "../extern/zed-isaac-sim/exts/sl.sensor.camera/data/usd/ZED_XM.usdc"
 
 # TODO mechanical
 MASS = 11.5
 INERTIA = (0.16, 0.16, 0.16)
 COM_IN_CAD = (0.0, 0.0, 0.0)  # raw CAD units
-CAD_SCALE = 0.001
+CAD_SCALE = 1.0
 HULL_BOX = (0.457, 0.575, 0.254)
 HULL_CENTER = (0.0, 0.0, 0.0)
 ZED_POS, ZED_RPY = (0.20, 0.0, 0.05), (0.0, 0.0, 0.0)  # deg
