@@ -15,6 +15,8 @@ const PoseReceiverScript := preload("res://scripts/pose_receiver.gd")
 const PoolScript := preload("res://scripts/pool.gd")
 const SubScript := preload("res://scripts/sub.gd")
 const RosBridgeStubScript := preload("res://scripts/ros_bridge_stub.gd")
+const UnderwaterEnvScript := preload("res://scripts/underwater_env.gd")
+const ZedCameraScript := preload("res://scripts/zed_camera.gd")
 
 ## Spawn pose when no packet has arrived yet: world (0, 0, -0.5) -> Godot (0, -0.5, 0).
 const SPAWN_WORLD := Vector3(0.0, 0.0, -0.5)
@@ -22,15 +24,6 @@ const SPAWN_WORLD := Vector3(0.0, 0.0, -0.5)
 @export_group("Network")
 @export var port: int = 9100
 @export var stale_after_sec: float = 1.0
-
-@export_group("Underwater look")
-## The whole "underwater shader": background + ambient + exponential fog, all blue-green.
-@export var water_background: Color = Color(0.04, 0.2, 0.25)
-@export var fog_color: Color = Color(0.1, 0.38, 0.45)
-@export_range(0.0, 0.5, 0.001) var fog_density: float = 0.035
-@export var ambient_color: Color = Color(0.6, 0.8, 0.85)
-@export_range(0.0, 4.0, 0.01) var ambient_energy: float = 0.35
-@export_range(0.0, 8.0, 0.01) var sun_energy: float = 0.8
 
 @export_group("Chase camera")
 @export var chase_offset: Vector3 = Vector3(0.0, 0.35, 1.6)  ## in the sub's yaw frame: +Y up, +Z behind
@@ -44,6 +37,8 @@ enum View { ZED_LEFT, CHASE }
 
 var receiver: PoseReceiverScript
 var sub: SubScript
+var underwater: UnderwaterEnvScript
+var zed: ZedCameraScript
 var ros_stub: RosBridgeStubScript
 var chase_cam: Camera3D
 var zed_display: TextureRect
@@ -66,7 +61,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		Engine.max_fps = 60  # don't spin a core at 100% in headless smoke tests
 
-	_build_environment()
+	underwater = UnderwaterEnvScript.new()
+	add_child(underwater)
 
 	var pool: Node3D = PoolScript.new()
 	pool.name = "Pool"
@@ -78,6 +74,8 @@ func _ready() -> void:
 	sub.name = "Sub"
 	sub.position = PoseReceiverScript.world_to_godot_position(SPAWN_WORLD.x, SPAWN_WORLD.y, SPAWN_WORLD.z)
 	add_child(sub)
+	zed = ZedCameraScript.new(sub, underwater)
+	add_child(zed)
 
 	chase_cam = Camera3D.new()
 	chase_cam.name = "ChaseCamera"
@@ -118,34 +116,6 @@ func _parse_user_args() -> void:
 			_quit_after_sec = float(arg.get_slice("=", 1))
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = water_background
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = ambient_color
-	env.ambient_light_energy = ambient_energy
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = fog_color
-	env.fog_light_energy = 1.0
-	env.fog_density = fog_density
-	env.fog_sky_affect = 1.0
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.name = "WorldEnvironment"
-	we.environment = env
-	add_child(we)
-
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.light_energy = sun_energy
-	sun.rotation_degrees = Vector3(-55.0, -30.0, 0.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
-	add_child(sun)
-
-
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "HUD"
@@ -157,7 +127,7 @@ func _build_hud() -> void:
 	zed_display.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	zed_display.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	zed_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	zed_display.texture = sub.left_viewport.get_texture()
+	zed_display.texture = zed.left_image.get_texture()
 	layer.add_child(zed_display)
 
 	hud = Label.new()
@@ -201,7 +171,7 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 	# Once per rendered frame, stamped with the pose's sim time.
-	ros_stub.publish_stereo(sub.left_viewport, sub.right_viewport, receiver.sim_time)
+	ros_stub.publish_stereo(zed.left_image, zed.right_image, receiver.sim_time)
 
 	if _screenshot_path != "" and not _screenshot_taken and _frames >= 30:
 		_screenshot_taken = true
@@ -270,7 +240,7 @@ func _take_screenshot() -> void:
 	await RenderingServer.frame_post_draw
 	var base := _screenshot_path.get_basename()
 	var err := get_viewport().get_texture().get_image().save_png(_screenshot_path)
-	sub.left_viewport.get_texture().get_image().save_png(base + "_left.png")
-	sub.right_viewport.get_texture().get_image().save_png(base + "_right.png")
+	zed.left_image.get_texture().get_image().save_png(base + "_left.png")
+	zed.right_image.get_texture().get_image().save_png(base + "_right.png")
 	print("[main] screenshot saved: %s (err=%d) + _left/_right eye images" % [_screenshot_path, err])
 	get_tree().quit()

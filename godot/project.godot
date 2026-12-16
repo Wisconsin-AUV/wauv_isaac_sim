@@ -23,3 +23,54 @@ window/size/viewport_height=720
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+water_level={
+"type": "float",
+"value": 0.0
+}
+water_extinction={
+"type": "vec3",
+"value": Vector3(0.45, 0.065, 0.05)
+}
+water_veil={
+"type": "vec3",
+"value": Vector3(0.0, 0.34, 0.46)
+}
+water_kd={
+"type": "vec3",
+"value": Vector3(0.4, 0.05, 0.04)
+}
+water_ambient={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+water_sky={
+"type": "vec3",
+"value": Vector3(1.0, 1.0, 1.0)
+}
+sun_dir_water={
+"type": "vec3",
+"value": Vector3(0.0, 1.0, 0.0)
+}
+caustic_strength={
+"type": "float",
+"value": 0.5
+}
+caustic_scale={
+"type": "float",
+"value": 1.0
+}
+caustic_blur={
+"type": "float",
+"value": 0.05
+}
+water_ceiling={
+"type": "float",
+"value": 0.0
+}
+water_quality={
+"type": "int",
+"value": 1
+}

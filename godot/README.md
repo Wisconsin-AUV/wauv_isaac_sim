@@ -31,11 +31,15 @@ Optional user args go after `--`:
 | `--debug-pose` | print each received pose and the resulting Godot transform (max 4 per second) |
 | `--screenshot=/abs/out.png` | render 30 frames, save the main window plus `out_left.png` / `out_right.png` (the two eyes), then quit |
 | `--quit-after-sec=N` | quit after N seconds, for smoke tests |
+| `--env=home\|woollett` | lighting preset, see [Underwater look](#underwater-look) (default `home`) |
+| `--quality=high\|low` | render quality (default `high`; always `low` under `gl_compatibility`) |
+| `--zed-vfov=DEG` | override the ZED eyes' vertical FOV (default 44.47, the rectified underwater image) |
+| `--zed-debug` | print the auto exposure's scene mean and gain every 2 s |
 
 Example: `godot --path godot -- --view=chase --debug-pose`
 
-On weak GPUs, `godot --path godot --rendering-method gl_compatibility` also works. Nothing
-here needs Forward+.
+On weak GPUs, `godot --path godot --rendering-method gl_compatibility` also works. It runs
+the `low` quality preset.
 
 ## Controls
 
@@ -80,19 +84,109 @@ Everything is built in code from `scripts/main.gd`. `main.tscn` is just a root n
   its own region of the atlas. The PNG is read directly from disk, so a fresh clone works
   before the editor has imported anything. If the PNG is missing or is a git-lfs pointer,
   the pool falls back to a plain light-blue color.
-- **Water surface**: a semi-transparent plane at y = 0, visible from both sides.
+- **Water surface**: a plane at y = 0 with `shaders/water_surface.gdshader` (see below).
 - **Sub** (`scripts/sub.gd`): a yellow box with the hull dimensions from `assets/auv.usda`
   (0.457 m forward, 0.575 m across, 0.254 m tall), plus a red stripe and nose on the front
   so you can see which way it points.
-- **Underwater look**: just a blue-green background, ambient light, and exponential fog
-  set on the `WorldEnvironment`. There is no custom shader. You can tweak it through the
-  exports on `Main` (`water_background`, `fog_color`, `fog_density`, `ambient_*`,
-  `sun_energy`).
+- **Underwater look** (`scripts/underwater_env.gd`, `shaders/`): see below.
 - **ZED X Mini stereo**: two `Camera3D`s, each rendering into its own `SubViewport` under
-  the sub. They are mounted at body FLU (0.2, 0, 0.05), 0.05 m apart, with an 80° vertical
-  FOV. Eye resolution defaults to 640x360. You can raise it to 1280x720 with
+  the sub. They are mounted at body FLU (0.2, 0, 0.05), 0.05 m apart. `scripts/zed_camera.gd`
+  sets their FOV and runs the camera model on them (see below). Eye resolution defaults to 640x360. You can raise it to 1280x720 with
   `--eye-res=1280x720` or the `eye_resolution` default in `scripts/sub.gd`. In the ZED view, the main window shows the
-  left eye's texture, so the scene isn't rendered a third time.
+  left eye's processed image, so the scene isn't rendered a third time.
+
+## Underwater look
+
+Tuned side by side against ZED X Mini frames (SN59343135) from the team's indoor pool.
+Get comparable real frames with `tools/zed_reference.py`, which pulls frames out of an SVO2
+recording and puts them through the same camera model as the Godot eyes.
+
+One water model is shared by all the shaders through global shader parameters (declared in
+`project.godot` under `[shader_globals]`, set per preset by `underwater_env.gd`, the model
+in `shaders/water.gdshaderinc`):
+
+- **Water between the camera and the scene** (`water_volume.gdshader`): a full-screen quad
+  reads the depth buffer and applies Beer-Lambert per colour channel plus scattered light
+  (the "veil") over only the part of each view ray that is under water. Red goes first.
+  There's also a slight blur with distance (`haze_blur`). Godot's own fog is off, so nothing
+  above the water is fogged.
+- **Surface from below** (`water_surface.gdshader`): procedural ripples; Snell's window
+  (about 97° wide) shows the ceiling lamps or the sky, refracted; outside it total internal
+  reflection mirrors the pool (screen space on `high`, a flat water colour on `low`). From
+  above it is a Fresnel reflection of the sky over the water.
+- **Pool tiles** (`pool_tile.gdshader`, put on the pool through the material hooks in
+  `pool.gd`): sunlight is dimmed per channel along its refracted path down from the surface
+  and broken up by animated caustics that soften with depth; diffuse light from above fades
+  with depth too. Optional mosaic grout lines in world space.
+
+| global | meaning | `home` | `woollett` |
+| --- | --- | --- | --- |
+| `water_extinction` | beam attenuation per metre, RGB | 0.75, 0.16, 0.12 | 0.42, 0.06, 0.045 |
+| `water_veil` | colour of an infinitely long water path | 0, 0.33, 0.62 | 0, 0.36, 0.55 |
+| `water_kd` | attenuation of light coming down, per metre | 0.22, 0.06, 0.03 | 0.36, 0.045, 0.03 |
+| `water_ambient` | diffuse light just under the surface | 1, 1, 1 | 0.75, 0.85, 1 |
+| `water_sky` | ceiling / sky brightness through Snell's window | 1.6 | 1.4, 2.0, 3.0 |
+| `water_ceiling` | ceiling height (0 = open sky) | 8 m | 0 |
+| `sun_dir_water` | towards the light, refracted into the water | 78° elevation | 55° elevation |
+| `caustic_strength` / `_scale` / `_blur` | share of sunlight in the lines, cells per metre, line spread per metre | 0.3 / 1.6 / 0.16 | 0.55 / 3.0 / 0.02 |
+
+Presets (`--env=`):
+
+- **`home`** (default): indoor pool with overhead lamps, matched to the real frames. Light
+  comes from almost straight up, caustics are faint and soft, 5 cm mosaic tiles, a white
+  ceiling with lamp panels through Snell's window. The camera keeps the water's cyan cast,
+  like the real one.
+- **`woollett`**: the outdoor RoboSub pool. Sun at 55°, sharp caustics, blue sky, clearer
+  water. Not checked against footage.
+
+The preset's `tile_tint` replaces `pool.gd`'s `tile_tint` on the shader material, because it
+was picked together with the water colour.
+
+## ZED camera model
+
+`scripts/zed_camera.gd` turns each eye's raw render into the image the ZED SDK would hand to
+perception. Read `zed.left_image` / `zed.right_image` (8-bit sRGB SubViewports), not the raw
+eye viewports. `main.gd` passes them to the HUD and to the ROS bridge.
+
+- **FOV**: an ideal pinhole with the FOV of the rectified underwater image: 72.0° x 44.47°
+  (f = 1321.4 px at 1920x1080, 880.9 px at 1280x720). The 2.2 mm lens sees about 105° across
+  in air, but the flat port narrows it in water. The number comes from the factory
+  calibration plus Snell at the port, the same model as krill's camera profile
+  (`tools/zed_reference.py` prints it). Use `zed.focal_px()` for intrinsics.
+- **No lens distortion** and no rolling shutter: the stream contract says rectified, and the
+  ZED X Mini has a global shutter.
+- **Sensor pass** (`shaders/zed_sensor.gdshader`), in order:
+  - motion smear during the exposure, from the camera's angular velocity;
+  - auto exposure: a 1x1 HDR viewport (`zed_meter.gdshader`) keeps a moving average of the
+    log mean colour, and the gain is split into exposure time (up to `exposure_max_ms`)
+    and then analog gain, so dark scenes get longer smear first and more noise after;
+  - white balance gains plus optional grey-world AWB (off: the real camera keeps the cast);
+  - vignetting, cos^2 of the angle off axis;
+  - shot and read noise, which grow with gain. Real SDK frames are denoised and
+    compressed to under 1/255 of pixel noise, so the defaults are low;
+  - a slight blur (`softness`), then the sRGB curve. The output viewport quantises to 8 bits.
+
+Settings are exports on the `ZedCamera` node (`ae_target`, `exposure_ref_ms`,
+`exposure_max_ms`, `gain_max`, `awb_strength`, `wb_gains`, `vignette_power`,
+`shot_noise`, `read_noise`, `manual_gain`).
+
+## Quality presets
+
+| | `high` | `low` |
+| --- | --- | --- |
+| eye render | linear HDR (`use_hdr_2d`), MSAA 2x | 8-bit, no MSAA |
+| exposure | auto exposure | fixed (`manual_gain`) |
+| motion smear | yes | no |
+| sun shadows | yes | no |
+| caustics | two layers | one layer |
+| surface | 7 ripple waves, screen-space reflections | 3 waves, flat reflection |
+| distance blur | yes | no |
+
+`low` runs on `--rendering-method gl_compatibility` and is forced there.
+
+Measured on an M1 Max with both eyes at 1280x720 (`--eye-res=1280x720 --disable-vsync`,
+the sub turning): `high` 233 FPS, `low` 306 FPS, `gl_compatibility` 405 FPS. An M1 has a
+quarter of the GPU cores, so `high` should still be well above 30 FPS there.
 
 ## Stubbed / not done
 
@@ -105,5 +199,4 @@ Everything is built in code from `scripts/main.gd`. `main.tscn` is just a root n
   publishes zed_wrapper-compatible topics stamped with sim time. The engine never links
   against ROS.
 - The other sensors (IMU, depth) belong to the physics server. Godot renders only the cameras.
-- The ZED cameras have no lens distortion or noise. The images are ideal pinhole
-  ("rect") images.
+- The ZED images have no lens distortion on purpose: they are rectified, like the SDK's.

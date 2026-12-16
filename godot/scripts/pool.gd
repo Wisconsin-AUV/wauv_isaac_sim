@@ -31,6 +31,12 @@ const UV_FLOOR := Rect2(0.02, 0.495, 0.96, 0.425)     # floor lane grid
 
 var tile_texture: Texture2D
 
+## Material hooks for the underwater look (scripts/underwater_env.gd sets them before
+## the pool is built). tile_material_hook(region, texture, tint) -> Material and
+## water_material_hook() -> Material replace the plain materials below.
+static var tile_material_hook: Callable
+static var water_material_hook: Callable
+
 
 func _ready() -> void:
 	tile_texture = _load_tile_texture()
@@ -79,12 +85,17 @@ func _build() -> void:
 	# Water surface at y=0, semi-transparent, visible from both sides.
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(width_y_world, length_x_world)
-	var water_mat := StandardMaterial3D.new()
-	water_mat.albedo_color = water_color
-	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	water_mat.roughness = 0.15
-	water_mat.metallic_specular = 0.6
+	var water_mat: Material
+	if water_material_hook.is_valid():
+		water_mat = water_material_hook.call()
+	else:
+		var plain := StandardMaterial3D.new()
+		plain.albedo_color = water_color
+		plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+		plain.roughness = 0.15
+		plain.metallic_specular = 0.6
+		water_mat = plain
 	var water := _add_mesh("WaterSurface", water_mesh, water_mat, Vector3.ZERO, Vector3.ZERO)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -100,7 +111,9 @@ func _add_mesh(node_name: String, mesh: Mesh, mat: Material, pos: Vector3, rot_d
 	return mi
 
 
-func _tile_material(region: Rect2) -> StandardMaterial3D:
+func _tile_material(region: Rect2) -> Material:
+	if tile_material_hook.is_valid():
+		return tile_material_hook.call(region, tile_texture, tile_tint)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tile_tint
 	m.roughness = 0.6
