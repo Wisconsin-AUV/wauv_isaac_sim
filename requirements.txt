@@ -2,3 +2,4 @@
 numpy
 mujoco          # --backend mujoco (contacts); server.py runs without it on --backend simple
 pymavlink       # tools/sitl_check.py
+pytest          # tests/

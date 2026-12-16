@@ -1,3 +1,5 @@
 docker/ov-data/
 .venv/
 .sitl/
+__pycache__/
+.pytest_cache/
