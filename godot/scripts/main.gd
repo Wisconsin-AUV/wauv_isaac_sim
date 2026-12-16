@@ -10,6 +10,7 @@ extends Node3D
 ##   --debug-pose             print received poses + resulting Godot transform
 ##   --screenshot=/abs.png    render a few frames, save main window (+ _left/_right eye PNGs), quit
 ##   --quit-after-sec=N       quit after N seconds (for headless smoke tests)
+##   --fly                    drive the sub with WASD + mouse instead of the server (see fly_controller.gd)
 ##   --scenario=NAME          place the props of scenarios/NAME.json (and start the sub at its spawn)
 
 const PoseReceiverScript := preload("res://scripts/pose_receiver.gd")
@@ -19,6 +20,7 @@ const RosBridgeStubScript := preload("res://scripts/ros_bridge_stub.gd")
 const UnderwaterEnvScript := preload("res://scripts/underwater_env.gd")
 const ZedCameraScript := preload("res://scripts/zed_camera.gd")
 const ScenarioScript := preload("res://scripts/scenario.gd")
+const FlyScript := preload("res://scripts/fly_controller.gd")
 
 ## Spawn pose when no packet has arrived yet: world (0, 0, -0.5) -> Godot (0, -0.5, 0).
 const SPAWN_WORLD := Vector3(0.0, 0.0, -0.5)
@@ -42,6 +44,7 @@ var sub: SubScript
 var underwater: UnderwaterEnvScript
 var zed: ZedCameraScript
 var scenario: ScenarioScript
+var fly: FlyScript
 var ros_stub: RosBridgeStubScript
 var chase_cam: Camera3D
 var zed_display: TextureRect
@@ -87,6 +90,9 @@ func _ready() -> void:
 	add_child(sub)
 	zed = ZedCameraScript.new(sub, underwater)
 	add_child(zed)
+	if "--fly" in OS.get_cmdline_user_args():
+		fly = FlyScript.new(sub)
+		add_child(fly)
 
 	chase_cam = Camera3D.new()
 	chase_cam.name = "ChaseCamera"
@@ -172,7 +178,9 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_frames += 1
 
-	if receiver.poll():
+	if fly:
+		fly.step(delta)
+	elif receiver.poll():
 		sub.global_position = receiver.godot_position
 		sub.quaternion = receiver.godot_rotation
 		if debug_pose:
@@ -216,9 +224,11 @@ func _update_hud() -> void:
 		if view == View.ZED_LEFT else "chase"
 	var lines := PackedStringArray()
 	lines.append("view: %s   [C] toggle" % view_name)
+	if fly:
+		lines.append("fly: WASD move, Space/Ctrl up/down, mouse or arrows look (click), Shift fast, R level")
 	var stale: bool = receiver.last_rx_msec < 0 \
 		or (Time.get_ticks_msec() - receiver.last_rx_msec) > int(stale_after_sec * 1000.0)
-	if stale:
+	if stale and not fly:
 		lines.append("waiting for server on :%d" % port)
 	if receiver.has_pose:
 		lines.append("seq %d   sim_time %.3f s   %.1f pkt/s" % [receiver.seq, receiver.sim_time, receiver.packets_per_sec])
