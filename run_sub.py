@@ -121,7 +121,8 @@ def on_physics_step(dt):
     v_b = R.T @ np.asarray(hull.get_linear_velocities()[0], float)
     w_b = R.T @ np.asarray(hull.get_angular_velocities()[0], float)
 
-    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(pwm), float(np.asarray(pos)[0, 2]))
+    z = float(np.asarray(pos)[0, 2])
+    wrench_b = PHYSICS(R, v_b, w_b, R.T @ CURRENT_WORLD, thruster_wrench(pwm, R, z), z)
 
     hull.apply_forces_and_torques_at_pos(
         forces=(R @ wrench_b[:3])[None], torques=(R @ wrench_b[3:])[None],
