@@ -160,6 +160,9 @@ def main(argv=None):
         server_cmd += ["--pose-addr", a]
     if args.scenario:
         server_cmd += ["--scenario", args.scenario]
+        # Godot needs it too, or the props the sub collides with are invisible to the camera
+        if not any(a.startswith("--scenario") for a in godot_args):
+            godot_args = [f"--scenario={args.scenario}", *godot_args]
     if args.spawn:
         server_cmd += ["--spawn", *args.spawn]
     if args.yaw:
