@@ -25,6 +25,7 @@ import time
 import rclpy
 from builtin_interfaces.msg import Time
 from nav_msgs.msg import Odometry
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile
 from rosgraph_msgs.msg import Clock
@@ -55,12 +56,15 @@ class SimOdometry(Node):
         self.declare_parameter('pose_port', 9101)
         self.declare_parameter('topic', '/mavros/odometry/out')
         self.declare_parameter('publish_clock', True)
-        self.declare_parameter('pos_noise', 0.0)      # m
-        self.declare_parameter('rot_noise', 0.0)      # rad
-        self.declare_parameter('pos_drift', 0.0)      # m / sqrt(s)
-        self.declare_parameter('yaw_drift', 0.0)      # rad / s
+        # Launch arguments arrive as YAML, so `odom_dropout_after:=45` is an integer; these
+        # take either and are read through num().
+        number = ParameterDescriptor(dynamic_typing=True)
+        self.declare_parameter('pos_noise', 0.0, number)      # m
+        self.declare_parameter('rot_noise', 0.0, number)      # rad
+        self.declare_parameter('pos_drift', 0.0, number)      # m / sqrt(s)
+        self.declare_parameter('yaw_drift', 0.0, number)      # rad / s
         self.declare_parameter('dropout', False)
-        self.declare_parameter('dropout_after', -1.0)  # sim seconds; < 0 never
+        self.declare_parameter('dropout_after', -1.0, number)  # sim seconds; < 0 never
         # The ZED SDK's Pose.twist is documented as "in the reference frame" (WORLD here),
         # while MAVROS reads Odometry twist as in child_frame_id and rotates it into body
         # FRD for ArduSub. 'body' is what MAVROS expects; 'world' copies the SDK as
@@ -126,18 +130,22 @@ class SimOdometry(Node):
             self.last_seq = seq
             self.on_pose(t, (px, py, pz), (qw, qx, qy, qz))
 
+    def num(self, name):
+        return float(self.get_parameter(name).value)
+
     def on_pose(self, t, pos, quat):
         p = self.get_parameter
+        num = self.num
         if p('publish_clock').value:
             self.clock_pub.publish(Clock(clock=stamp(t)))
 
         # Keep integrating through a dropout so the pose comes back where the sub really is,
         # as VSLAM relocalising would, rather than where it was when the dropout began.
         position, q, lin_world, ang_body = self.zed.update(
-            t, pos, quat, p('pos_noise').value, p('rot_noise').value,
-            p('pos_drift').value, p('yaw_drift').value)
+            t, pos, quat, num('pos_noise'), num('rot_noise'),
+            num('pos_drift'), num('yaw_drift'))
 
-        after = p('dropout_after').value
+        after = num('dropout_after')
         dropped = p('dropout').value or (after >= 0 and t >= after)
         if dropped != self.dropped:
             self.get_logger().warn('odometry dropout: not publishing' if dropped
@@ -167,8 +175,8 @@ class SimOdometry(Node):
 
         # The ZED reports covariances of a few mm and a few mrad when tracking is good.
         # Floors keep the EKF from treating noise-free sim odometry as infinitely certain.
-        pos_var = max(p('pos_noise').value, 0.005) ** 2
-        rot_var = max(p('rot_noise').value, 0.002) ** 2
+        pos_var = max(num('pos_noise'), 0.005) ** 2
+        rot_var = max(num('rot_noise'), 0.002) ** 2
         msg.pose.covariance = diagonal([pos_var] * 3 + [rot_var] * 3)
         msg.twist.covariance = diagonal([max(pos_var * 4, 0.01 ** 2)] * 3 + [rot_var * 4] * 3)
         self.odom_pub.publish(msg)
