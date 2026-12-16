@@ -1,0 +1,8 @@
+{
+  "version": 0,
+  "spawn": {"pos": [0, 0, -1.25], "yaw_deg": 0},
+  "props": [
+    {"type": "torpedo_board", "pos": [3.0, 0.6, -1.254], "yaw_deg": 0, "variant": "ver1"},
+    {"type": "torpedo_board", "pos": [3.0, -0.6, -1.254], "yaw_deg": 0, "variant": "ver2"}
+  ]
+}

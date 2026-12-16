@@ -1,0 +1,8 @@
+{
+  "version": 0,
+  "spawn": {"pos": [0.0, 0.0, -1.0], "yaw_deg": 0},
+  "props": [
+    {"type": "resupply_table", "pos": [2.5, 0.9, -2.134], "yaw_deg": 0, "variant": ""},
+    {"type": "resupply_table", "pos": [2.5, -0.9, -2.134], "yaw_deg": 0, "variant": "photo"}
+  ]
+}

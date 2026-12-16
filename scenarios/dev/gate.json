@@ -1,0 +1,8 @@
+{
+  "version": 0,
+  "spawn": {"pos": [0.0, 0.0, -1.5], "yaw_deg": 0},
+  "props": [
+    {"type": "gate", "pos": [7.0, 2.0, -0.3], "yaw_deg": 0, "variant": "survey_left"},
+    {"type": "gate", "pos": [7.0, -2.0, -0.3], "yaw_deg": 0, "variant": "survey_right"}
+  ]
+}

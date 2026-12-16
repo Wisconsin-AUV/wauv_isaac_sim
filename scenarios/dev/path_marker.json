@@ -1,0 +1,9 @@
+{
+  "version": 0,
+  "spawn": {"pos": [0.0, 0.0, -0.8], "yaw_deg": 0},
+  "props": [
+    {"type": "path_marker", "pos": [2.5, 1.6, -2.134], "yaw_deg": 0, "variant": "left_45"},
+    {"type": "path_marker", "pos": [2.5, 0.0, -2.134], "yaw_deg": 0, "variant": "straight"},
+    {"type": "path_marker", "pos": [2.5, -1.6, -2.134], "yaw_deg": 0, "variant": "right_45"}
+  ]
+}

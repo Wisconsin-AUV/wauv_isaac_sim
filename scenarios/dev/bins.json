@@ -1,0 +1,8 @@
+{
+  "version": 0,
+  "spawn": {"pos": [0.0, 0.0, -1.0], "yaw_deg": 0},
+  "props": [
+    {"type": "bins", "pos": [4.0, 0.0, -2.134], "yaw_deg": 0},
+    {"type": "bins", "pos": [4.0, -2.0, -2.134], "yaw_deg": 0, "variant": "lights_off"}
+  ]
+}
