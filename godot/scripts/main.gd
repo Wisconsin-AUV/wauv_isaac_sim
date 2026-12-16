@@ -223,14 +223,14 @@ func _update_hud() -> void:
 	var view_name := "ZED X Mini left (%dx%d)" % [sub.left_viewport.size.x, sub.left_viewport.size.y] \
 		if view == View.ZED_LEFT else "chase"
 	var lines := PackedStringArray()
-	lines.append("view: %s   [C] toggle" % view_name)
-	if fly:
-		lines.append("fly: WASD move, Space/Ctrl up/down, mouse or arrows look (click), Shift fast, R level")
+	lines.append("%d fps   %s" % [Engine.get_frames_per_second(), view_name])
 	var stale: bool = receiver.last_rx_msec < 0 \
 		or (Time.get_ticks_msec() - receiver.last_rx_msec) > int(stale_after_sec * 1000.0)
 	if stale and not fly:
 		lines.append("waiting for server on :%d" % port)
-	if receiver.has_pose:
+	if fly:
+		pass
+	elif receiver.has_pose:
 		lines.append("seq %d   sim_time %.3f s   %.1f pkt/s" % [receiver.seq, receiver.sim_time, receiver.packets_per_sec])
 	else:
 		lines.append("no pose yet (sub at spawn)")
