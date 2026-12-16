@@ -111,6 +111,7 @@ services:
     volumes:
       - ${AUTO_DEV_DIR:-../auto_dev}:/workspace
       - ./config:/config:ro
+      - ./ros:/sim_ws/src:ro   # wauv_sim_ros; ros/run_auto_dev.sh builds it and runs auto_dev's sim launch
 
 volumes:
   isaac-cache:
