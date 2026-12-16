@@ -4,14 +4,21 @@ import os
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAD_FILE = "simub.usd"
+CAD_FILE = "sub.usd"
 ZED_USD = "../extern/zed-isaac-sim/exts/sl.sensor.camera/data/usd/ZED_XM.usdc"
 
 # TODO mechanical
 MASS = 11.5
 INERTIA = (0.16, 0.16, 0.16)
-COM_IN_CAD = (0.0, 0.0, 0.0)  # raw CAD units
-CAD_SCALE = 1.0
+# ESTIMATE, not measured. Uniform-density volume centroid of every visible solid in
+# sub.usd (`convert_sub.py --estimate-com`), raw CAD units. x = 0 by symmetry. The CAD has
+# no battery in the battery tube: a 1-1.5 kg pack there would move the real CoM about
+# 1-2 cm aft (+y CAD) and 1-1.5 cm down. Replace with a measured CoM (hang test).
+COM_IN_CAD = (0.0, -0.0205, 0.036)
+CAD_SCALE = 1.0  # sub.usd is metres (metersPerUnit 1; a T200 is 0.113 m long in it)
+# sub.usd is Z up with forward = -Y (the ZED X Mini's front plate and the flat acrylic
+# end cap face -Y) and left = +X, so +90 deg about z turns it into FLU.
+CAD_ROT_Z = 90.0  # deg
 HULL_BOX = (0.457, 0.575, 0.254)
 HULL_CENTER = (0.0, 0.0, 0.0)
 ZED_POS, ZED_RPY = (0.20, 0.0, 0.05), (0.0, 0.0, 0.0)  # deg
@@ -49,6 +56,7 @@ auv.CreateAttribute("physxRigidBody:angularDamping", Sdf.ValueTypeNames.Float).S
 
 # visual
 vis = UsdGeom.Xform.Define(stage, "/AUV/visual")
+vis.AddRotateZOp().Set(CAD_ROT_Z)  # ops apply last-first: p_body = Rz (s (p_cad - com))
 vis.AddScaleOp().Set(Gf.Vec3f(CAD_SCALE))
 vis.AddTranslateOp().Set(-Gf.Vec3d(*COM_IN_CAD))
 if os.path.isfile(os.path.join(HERE, CAD_FILE)):

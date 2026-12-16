@@ -18,9 +18,16 @@ def Xform "AUV" (
 
     def Xform "visual"
     {
+        float xformOp:rotateZ = 90
         float3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (-0, -0, -0)
-        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        double3 xformOp:translate = (-0, 0.0205, -0.036)
+        uniform token[] xformOpOrder = ["xformOp:rotateZ", "xformOp:scale", "xformOp:translate"]
+
+        def "cad" (
+            prepend references = @sub.usd@
+        )
+        {
+        }
     }
 
     def Cube "collision" (
