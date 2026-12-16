@@ -10,6 +10,7 @@ extends Node3D
 ##   --debug-pose             print received poses + resulting Godot transform
 ##   --screenshot=/abs.png    render a few frames, save main window (+ _left/_right eye PNGs), quit
 ##   --quit-after-sec=N       quit after N seconds (for headless smoke tests)
+##   --scenario=NAME          place the props of scenarios/NAME.json (and start the sub at its spawn)
 
 const PoseReceiverScript := preload("res://scripts/pose_receiver.gd")
 const PoolScript := preload("res://scripts/pool.gd")
@@ -17,6 +18,7 @@ const SubScript := preload("res://scripts/sub.gd")
 const RosBridgeStubScript := preload("res://scripts/ros_bridge_stub.gd")
 const UnderwaterEnvScript := preload("res://scripts/underwater_env.gd")
 const ZedCameraScript := preload("res://scripts/zed_camera.gd")
+const ScenarioScript := preload("res://scripts/scenario.gd")
 
 ## Spawn pose when no packet has arrived yet: world (0, 0, -0.5) -> Godot (0, -0.5, 0).
 const SPAWN_WORLD := Vector3(0.0, 0.0, -0.5)
@@ -39,6 +41,7 @@ var receiver: PoseReceiverScript
 var sub: SubScript
 var underwater: UnderwaterEnvScript
 var zed: ZedCameraScript
+var scenario: ScenarioScript
 var ros_stub: RosBridgeStubScript
 var chase_cam: Camera3D
 var zed_display: TextureRect
@@ -68,11 +71,19 @@ func _ready() -> void:
 	pool.name = "Pool"
 	add_child(pool)
 
+	var scenario_name := UnderwaterEnvScript.user_arg("scenario", "")
+	if scenario_name != "":
+		scenario = ScenarioScript.new(scenario_name)
+		add_child(scenario)
+
 	sub = SubScript.new()
 	if _eye_res.x > 0 and _eye_res.y > 0:
 		sub.eye_resolution = _eye_res
 	sub.name = "Sub"
 	sub.position = PoseReceiverScript.world_to_godot_position(SPAWN_WORLD.x, SPAWN_WORLD.y, SPAWN_WORLD.z)
+	if scenario and scenario.has_spawn:
+		sub.position = scenario.spawn_godot_position()
+		sub.rotation.y = deg_to_rad(scenario.spawn_yaw_deg)
 	add_child(sub)
 	zed = ZedCameraScript.new(sub, underwater)
 	add_child(zed)
