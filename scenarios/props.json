@@ -1,0 +1,958 @@
+{
+ "version": 0,
+ "props": {
+  "gate": {
+   "scene": "res://props/gate.tscn",
+   "origin": "centre of the top bar's axis (centre of the middle tee); scenario z = depth of the top bar axis",
+   "collision": [
+    {
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.044,
+      3.135,
+      0.044
+     ]
+    },
+    {
+     "center": [
+      0,
+      1.5507,
+      -0.683
+     ],
+     "size": [
+      0.0762,
+      0.0762,
+      1.296
+     ]
+    },
+    {
+     "center": [
+      0,
+      -1.5507,
+      -0.683
+     ],
+     "size": [
+      0.0762,
+      0.0762,
+      1.296
+     ]
+    },
+    {
+     "center": [
+      -0.0021,
+      0,
+      -0.3378
+     ],
+     "size": [
+      0.031,
+      0.0508,
+      0.6555
+     ]
+    },
+    {
+     "center": [
+      0.0107,
+      0.781,
+      -0.1745
+     ],
+     "size": [
+      0.0243,
+      0.305,
+      0.305
+     ]
+    },
+    {
+     "center": [
+      0.0107,
+      -0.781,
+      -0.1745
+     ],
+     "size": [
+      0.0243,
+      0.305,
+      0.305
+     ]
+    }
+   ],
+   "classes": [
+    "gate",
+    "role_sign-compass",
+    "role_sign-hammer_pick",
+    "role_sign-life_ring",
+    "role_sign-sos"
+   ],
+   "variants": [
+    "survey_left",
+    "survey_right"
+   ],
+   "notes": "RoboNation Gate2_2026 drawing: 1.37 m tall (tee top to box bottom), 3.14 m across the corner tees (handbook nominal 120 x 60 in). Legs hang from the bar; seen from the front the right leg is red on top. survey_left (default): Survey & Repair sign on the left half seen from the front (world +y at yaw 0). Signs printed on the front only. No bottom bar; mooring not modelled."
+  },
+  "slalom": {
+   "scene": "res://props/slalom.tscn",
+   "origin": "pool floor under the red (centre) pipe; variant full: under the red pipe of the middle set",
+   "collision": [
+    {
+     "center": [
+      0,
+      1.542,
+      0.784
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.94
+     ]
+    },
+    {
+     "center": [
+      0,
+      0,
+      0.834
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.94
+     ]
+    },
+    {
+     "center": [
+      0,
+      -1.542,
+      0.784
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.94
+     ]
+    },
+    {
+     "center": [
+      0,
+      0,
+      0.014
+     ],
+     "size": [
+      0.029,
+      3.146,
+      0.029
+     ]
+    }
+   ],
+   "classes": [
+    "slalom_pipe_red",
+    "slalom_pipe_white"
+   ],
+   "variants": [
+    "",
+    "full"
+   ],
+   "notes": "Default: one set (white left, red centre, white right 1in floats, 0.30/0.35 m above a 1/2in floor bar). The course is 3 sets at prop-local (-2.003, -1.000), (0, 0), (+2.003, -0.595), first set reached at -x; variant full builds all 3 plus the spine pipes, but its collision is only the middle set's: place three single sets for full collision."
+  },
+  "bins": {
+   "scene": "res://props/bins.tscn",
+   "origin": "pool floor under the middle leg; the pipeline runs along x, its low end and low light toward -x (the front), high end toward +x",
+   "collision": [
+    {
+     "center": [
+      -0.707,
+      0.0,
+      0.021
+     ],
+     "size": [
+      0.041,
+      0.373,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      -0.707,
+      0.0,
+      0.16
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.238
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.021
+     ],
+     "size": [
+      0.041,
+      0.373,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.211
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.34
+     ]
+    },
+    {
+     "center": [
+      0.646,
+      0.0,
+      0.021
+     ],
+     "size": [
+      0.041,
+      0.373,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      0.646,
+      0.0,
+      0.364
+     ],
+     "size": [
+      0.041,
+      0.041,
+      0.645
+     ]
+    },
+    {
+     "center": [
+      -0.707,
+      -0.225,
+      0.259
+     ],
+     "size": [
+      0.041,
+      0.54,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      0.646,
+      0.225,
+      0.665
+     ],
+     "size": [
+      0.041,
+      0.54,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.36
+     ],
+     "size": [
+      0.041,
+      0.311,
+      0.041
+     ]
+    },
+    {
+     "center": [
+      -0.354,
+      -0.111,
+      0.31
+     ],
+     "size": [
+      0.707,
+      0.041,
+      0.143
+     ]
+    },
+    {
+     "center": [
+      0.323,
+      0.111,
+      0.513
+     ],
+     "size": [
+      0.646,
+      0.041,
+      0.346
+     ]
+    },
+    {
+     "center": [
+      -0.471,
+      0.088,
+      0.434
+     ],
+     "size": [
+      0.333,
+      0.398,
+      0.317
+     ]
+    },
+    {
+     "center": [
+      -0.236,
+      -0.31,
+      0.468
+     ],
+     "size": [
+      0.333,
+      0.398,
+      0.317
+     ]
+    },
+    {
+     "center": [
+      0.215,
+      0.31,
+      0.604
+     ],
+     "size": [
+      0.333,
+      0.398,
+      0.317
+     ]
+    },
+    {
+     "center": [
+      0.431,
+      -0.088,
+      0.705
+     ],
+     "size": [
+      0.333,
+      0.398,
+      0.317
+     ]
+    },
+    {
+     "center": [
+      -0.721,
+      -0.384,
+      0.171
+     ],
+     "size": [
+      0.086,
+      0.167,
+      0.134
+     ]
+    },
+    {
+     "center": [
+      0.66,
+      0.384,
+      0.577
+     ],
+     "size": [
+      0.086,
+      0.167,
+      0.134
+     ]
+    }
+   ],
+   "classes": [
+    "bin-fire",
+    "bin-blood_drop",
+    "pipeline",
+    "pipeline_light"
+   ],
+   "variants": [
+    "",
+    "lights_off"
+   ],
+   "notes": "Task 3 Recon. 1in PVC pipeline on 3 legs sloping up toward +x; 4 CleverMade 25L crates (13.12 x 13.12 x 11 in) with a white insert and a 12in print on the floor: low half blood drop at +y then fire at -y, high half fire at +y then blood drop at -y. 2 lights (the 2026 CAD shows two, the handbook text says one per bin), red emissive ring unless lights_off."
+  },
+  "torpedo_board": {
+   "scene": "res://props/torpedo_board.tscn",
+   "origin": "centre of the board's printed front face; the leg bottoms (pool floor) are 0.880 m below, so place it at world z = -1.254 in the 7 ft pool",
+   "collision": [
+    {
+     "center": [
+      0.002,
+      0.0,
+      -0.0091
+     ],
+     "size": [
+      0.028,
+      0.7071,
+      0.6888
+     ]
+    },
+    {
+     "center": [
+      0.002,
+      0.3213,
+      -0.6167
+     ],
+     "size": [
+      0.034,
+      0.034,
+      0.5263
+     ]
+    },
+    {
+     "center": [
+      0.002,
+      -0.3213,
+      -0.6167
+     ],
+     "size": [
+      0.034,
+      0.034,
+      0.5263
+     ]
+    },
+    {
+     "center": [
+      -0.2366,
+      0.3213,
+      -0.3858
+     ],
+     "size": [
+      0.4572,
+      0.0213,
+      0.0213
+     ]
+    },
+    {
+     "center": [
+      -0.2366,
+      -0.3213,
+      -0.3858
+     ],
+     "size": [
+      0.4572,
+      0.0213,
+      0.0213
+     ]
+    }
+   ],
+   "classes": [
+    "torpedo_board",
+    "torpedo_hole-fire",
+    "torpedo_hole-fire_truck",
+    "torpedo_hole-blood_drop",
+    "torpedo_hole-ambulance"
+   ],
+   "variants": [
+    "ver1",
+    "ver2"
+   ],
+   "notes": "2 ft square corrugated board with the official Task 4 print, openings cut through (large 5 in under fire and blood_drop, small 4 in beside fire_truck and ambulance), in a 1/2in PVC frame on two legs standing on the floor. The 18 in struts point toward the approaching sub (world -x at yaw 0); their ends are 0.467 m in front of the print. ver2 matches the handbook figure. The openings are too small for a sub, so the board's collision box is solid."
+  },
+  "octagon": {
+   "scene": "res://props/octagon.tscn",
+   "origin": "centre of the octagon at the water surface (place at world z = 0); flats face +-x and +-y; the pinger is on the floor 2.134 m below",
+   "collision": [
+    {
+     "center": [
+      1.379,
+      0,
+      -0.152
+     ],
+     "size": [
+      0.068,
+      1.189,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -1.379,
+      0,
+      -0.152
+     ],
+     "size": [
+      0.068,
+      1.189,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0,
+      1.379,
+      -0.152
+     ],
+     "size": [
+      1.189,
+      0.068,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0,
+      -1.379,
+      -0.152
+     ],
+     "size": [
+      1.189,
+      0.068,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      1.282,
+      0.668,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      1.077,
+      0.872,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0.872,
+      1.077,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0.668,
+      1.282,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      1.282,
+      -0.668,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      1.077,
+      -0.872,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0.872,
+      -1.077,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0.668,
+      -1.282,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -1.282,
+      0.668,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -1.077,
+      0.872,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -0.872,
+      1.077,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -0.668,
+      1.282,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -1.282,
+      -0.668,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -1.077,
+      -0.872,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -0.872,
+      -1.077,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      -0.668,
+      -1.282,
+      -0.152
+     ],
+     "size": [
+      0.253,
+      0.253,
+      0.325
+     ]
+    },
+    {
+     "center": [
+      0.6,
+      -0.6,
+      -2.032
+     ],
+     "size": [
+      0.203,
+      0.203,
+      0.203
+     ]
+    }
+   ],
+   "classes": [
+    "role_sign-compass",
+    "role_sign-hammer_pick",
+    "role_sign-life_ring",
+    "role_sign-sos",
+    "octagon",
+    "pinger"
+   ],
+   "variants": [
+    "repeat",
+    "paired",
+    "single",
+    "order_<8 of c/t/l/s/->"
+   ],
+   "notes": "Task 5 Restore. 1/2in PVC octagon, 8 x 45 in sides with 45 deg elbows: 2.80 m across flats (the handbook's 9 ft), floating with the pipe 5 mm under. 12 x 12 in prints hang inside each side facing inward, top edge at the pipe; image order set by the variant (none is specified). Generic pinger on the floor 0.85 m off centre. The resupply table is a separate prop at the same x, y."
+  },
+  "resupply_table": {
+   "scene": "res://props/resupply_table.tscn",
+   "origin": "pool floor under the centre of the table top; the front (world -x at yaw 0) is the Search & Rescue (helmet_cross) basket side",
+   "collision": [
+    {
+     "center": [
+      0,
+      0,
+      0.7205
+     ],
+     "size": [
+      0.64,
+      0.64,
+      0.114
+     ]
+    },
+    {
+     "center": [
+      0.2858,
+      0.2858,
+      0.332
+     ],
+     "size": [
+      0.028,
+      0.028,
+      0.664
+     ]
+    },
+    {
+     "center": [
+      0.2858,
+      -0.2858,
+      0.332
+     ],
+     "size": [
+      0.028,
+      0.028,
+      0.664
+     ]
+    },
+    {
+     "center": [
+      -0.2858,
+      0.2858,
+      0.332
+     ],
+     "size": [
+      0.028,
+      0.028,
+      0.664
+     ]
+    },
+    {
+     "center": [
+      -0.2858,
+      -0.2858,
+      0.332
+     ],
+     "size": [
+      0.028,
+      0.028,
+      0.664
+     ]
+    },
+    {
+     "center": [
+      0,
+      0.2858,
+      0.014
+     ],
+     "size": [
+      1.105,
+      0.028,
+      0.028
+     ]
+    },
+    {
+     "center": [
+      0,
+      -0.2858,
+      0.014
+     ],
+     "size": [
+      1.105,
+      0.028,
+      0.028
+     ]
+    },
+    {
+     "center": [
+      0.2858,
+      0,
+      0.3442
+     ],
+     "size": [
+      0.028,
+      0.572,
+      0.028
+     ]
+    },
+    {
+     "center": [
+      -0.2858,
+      0,
+      0.3442
+     ],
+     "size": [
+      0.028,
+      0.572,
+      0.028
+     ]
+    },
+    {
+     "center": [
+      -0.3917,
+      0,
+      0.7333
+     ],
+     "size": [
+      0.19,
+      0.277,
+      0.081
+     ]
+    },
+    {
+     "center": [
+      0.3917,
+      0,
+      0.7333
+     ],
+     "size": [
+      0.19,
+      0.277,
+      0.081
+     ]
+    }
+   ],
+   "classes": [
+    "table",
+    "table_item-nut_bolt",
+    "table_item-plug",
+    "table_item-pill",
+    "table_item-bandage",
+    "basket-warning",
+    "basket-helmet_cross"
+   ],
+   "variants": [
+    "",
+    "photo"
+   ],
+   "notes": "Task 5 resupply table: 1/2in PVC, 24 x 24 in top at 0.736 m. Black jars (nut_bolt, pill) and boxes (plug, bandage) with the official prints on the lids; grey Netany baskets, helmet_cross at the front, warning at the back. Items have no collision so the sub can reach them. Variant = item layout: '' from the CAD drawing, 'photo' from RoboNation's photo."
+  },
+  "path_marker": {
+   "scene": "res://props/path_marker.tscn",
+   "origin": "pool floor under the pivot (the middle of the straight marker); it points along +x, so yaw_deg is the direction to the next task",
+   "collision": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.367
+     ],
+     "size": [
+      1.067,
+      0.152,
+      0.013
+     ]
+    },
+    {
+     "center": [
+      0.328,
+      0.0,
+      0.18
+     ],
+     "size": [
+      0.05,
+      0.05,
+      0.36
+     ]
+    },
+    {
+     "center": [
+      -0.328,
+      0.0,
+      0.18
+     ],
+     "size": [
+      0.05,
+      0.05,
+      0.36
+     ]
+    },
+    {
+     "center": [
+      0.328,
+      0.0,
+      0.022
+     ],
+     "size": [
+      0.043,
+      0.34,
+      0.043
+     ]
+    },
+    {
+     "center": [
+      -0.328,
+      0.0,
+      0.022
+     ],
+     "size": [
+      0.043,
+      0.34,
+      0.043
+     ]
+    }
+   ],
+   "classes": [
+    "path_marker"
+   ],
+   "variants": [
+    "straight",
+    "left_45",
+    "right_45",
+    "bend_<deg>"
+   ],
+   "notes": "Two 24 x 6 in orange (#FF5F14) plates pivoted together, 42 in long straight, about 0.37 m off the floor on two 1in PVC legs with T feet (the 2026 'rotatedPath' design). Collision is for the straight variant."
+  }
+ }
+}

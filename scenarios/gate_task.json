@@ -1,0 +1,24 @@
+{
+ "version": 0,
+ "description": "auto_dev wauv_controls gate_task.py: start at the surface, the gate 8 m ahead with its top bar 0.3 m down; the task dives to 1.5 m, turns until it sees the gate, drives through.",
+ "spawn": {
+  "pos": [
+   0.0,
+   0.0,
+   -0.2
+  ],
+  "yaw_deg": 0
+ },
+ "props": [
+  {
+   "type": "gate",
+   "pos": [
+    8.0,
+    0.0,
+    -0.3
+   ],
+   "yaw_deg": 0,
+   "variant": "survey_left"
+  }
+ ]
+}

@@ -29,7 +29,7 @@ class Scenario:
     boxes: list[Box] = field(default_factory=list)
 
 
-# props.json is thread 03's file; accept the obvious spellings of the collision key until it settles
+# The catalog key is "collision"; the other two spellings are still accepted
 _COLLISION_KEYS = ("collision", "collision_boxes", "boxes")
 
 
@@ -50,7 +50,12 @@ def load_scenario(path, catalog_path=None):
     if scen.get("version", 0) != 0:
         raise ValueError(f"{path}: scenario version {scen.get('version')} not supported (want 0)")
 
-    catalog_path = catalog_path or os.path.join(os.path.dirname(path), "props.json")
+    if catalog_path is None:
+        # Next to the scenario, else the repo's catalog (for scenarios in subfolders like dev/).
+        catalog_path = os.path.join(os.path.dirname(path), "props.json")
+        if not os.path.exists(catalog_path):
+            catalog_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                        "scenarios", "props.json")
     catalog = {}
     if scen.get("props"):
         with open(catalog_path) as f:

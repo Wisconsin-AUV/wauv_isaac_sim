@@ -31,6 +31,7 @@ Optional user args go after `--`:
 | `--debug-pose` | print each received pose and the resulting Godot transform (max 4 per second) |
 | `--screenshot=/abs/out.png` | render 30 frames, save the main window plus `out_left.png` / `out_right.png` (the two eyes), then quit |
 | `--quit-after-sec=N` | quit after N seconds, for smoke tests |
+| `--scenario=NAME` | load `scenarios/NAME.json` (props, and the sub's spawn), see [Props and scenarios](#props-and-scenarios) |
 | `--env=home\|woollett` | lighting preset, see [Underwater look](#underwater-look) (default `home`) |
 | `--quality=high\|low` | render quality (default `high`; always `low` under `gl_compatibility`) |
 | `--zed-vfov=DEG` | override the ZED eyes' vertical FOV (default 44.47, the rectified underwater image) |
@@ -85,15 +86,74 @@ Everything is built in code from `scripts/main.gd`. `main.tscn` is just a root n
   before the editor has imported anything. If the PNG is missing or is a git-lfs pointer,
   the pool falls back to a plain light-blue color.
 - **Water surface**: a plane at y = 0 with `shaders/water_surface.gdshader` (see below).
-- **Sub** (`scripts/sub.gd`): a yellow box with the hull dimensions from `assets/auv.usda`
-  (0.457 m forward, 0.575 m across, 0.254 m tall), plus a red stripe and nose on the front
-  so you can see which way it points.
+- **Sub** (`scripts/sub.gd`): the team's CAD, `assets/sub/sub.glb` (160k triangles, made
+  from `assets/sub.usd` by `assets/convert_sub.py`; the main tube is clear acrylic). Its
+  origin is the CoM, which is an estimate (`COM_IN_CAD` in `assets/build_sub.py`). The glb
+  is read from disk at runtime, so it works without an editor import; if it's missing or a
+  git-lfs pointer (`git lfs pull`), a yellow box with a red front marker stands in. The sub
+  is on visual layer 20, which the ZED eye cameras don't render: the real camera looks out
+  through a flat port and never sees the sub.
+- **Props and scenarios** (`props/`, `scripts/prop.gd`, `scripts/scenario.gd`): see
+  [Props and scenarios](#props-and-scenarios).
 - **Underwater look** (`scripts/underwater_env.gd`, `shaders/`): see below.
 - **ZED X Mini stereo**: two `Camera3D`s, each rendering into its own `SubViewport` under
   the sub. They are mounted at body FLU (0.2, 0, 0.05), 0.05 m apart. `scripts/zed_camera.gd`
   sets their FOV and runs the camera model on them (see below). Eye resolution defaults to 640x360. You can raise it to 1280x720 with
   `--eye-res=1280x720` or the `eye_resolution` default in `scripts/sub.gd`. In the ZED view, the main window shows the
   left eye's processed image, so the scene isn't rendered a third time.
+
+## Props and scenarios
+
+`--scenario=NAME` loads `scenarios/NAME.json` (scenario v0, see `docs/handoff/PROTOCOLS.md`),
+places its props and starts the sub at its spawn until the server sends a pose. The same
+files drive collisions in `server.py --scenario NAME`.
+
+| scenario | what |
+| --- | --- |
+| `gate_task` | the gate 8 m ahead of the spawn, top bar 0.3 m down, for auto_dev's `gate_task.py` (dives to 1.5 m, turns until it sees the gate, drives through) |
+| `course_a` | the whole 2026 course laid out like course A on the handbook's Woollett map: gate, path, slalom, path, bins, torpedo board, octagon with the resupply table. The map is not to scale, so the positions are approximate |
+| `dev/<type>` | one prop (every variant side by side), for looking at it |
+
+The 2026 RoboSub props are built in code at real size from the 2026 Team Handbook and
+RoboNation's dimensioned task drawings (RoboSub Data Sharing), with the official print
+artwork. Each script's header lists its sources, origin, variants and the assumptions where
+a drawing was ambiguous.
+
+| type | task | variants |
+| --- | --- | --- |
+| `gate` | 1, Begin Assessment | `survey_left` (default), `survey_right`: which half has which sign |
+| `slalom` | 2, Avoid Debris | `""` one set, `full` all three sets |
+| `bins` | 3, Recon (pipeline, 4 bins, lights) | `""` lights on, `lights_off` |
+| `torpedo_board` | 4, Deploy | `ver1`, `ver2` (the two official prints) |
+| `octagon` | 5, Restore (floating octagon, hanging images, pinger) | image order: `repeat`, `paired`, `single`, `order_<8 letters>` |
+| `resupply_table` | 5, Restore (table, items, baskets) | item layout: `""` from the drawing, `photo` |
+| `path_marker` | path | `straight`, `left_45`, `right_45`, `bend_<deg>` |
+
+`scenarios/props.json` is the catalog: each type's scene, origin, collision boxes, class
+names and variants. A type that isn't in the catalog falls back to `res://props/<type>.tscn`.
+
+**Prop frame:** Godot local axes with the front facing +Z, which is world -x. So a yaw-0
+prop further along +x shows its front to a sub at the origin looking down +x.
+
+**Making a prop:** `extends "res://scripts/prop.gd"` and build it in `_build()` with
+`add_pipe()` (schedule 40 outside diameters are in `PVC_OD`; nominal size isn't the
+diameter), `add_box()`, `add_print()`, and `mat()` / `tex_mat()` materials, which light it
+like the pool (caustics, light fading with depth). Add a `.tscn` that only sets the script.
+
+**Labels** (for synthetic data): every prop registers its labelled parts with
+`add_label(class, box)`, using the class names from auto_dev's
+`wauv_perception/config/perception.yaml` (`gate`, `role_sign-compass`,
+`torpedo_hole-fire`, `bin-blood_drop`, `table_item-pill`, `basket-warning`, ...). Parts
+perception has no class for use their own names (`slalom_pipe_red`, `pipeline`,
+`path_marker`, `octagon`, `pinger`). `Scenario.get_labels()` returns every one as
+`{class, id, prop, transform, size}`: an oriented box in Godot world space, `transform`
+being its centre and axes. Every mesh of a labelled part carries meta `wauv_label_id` (the
+`id`) for a segmentation pass.
+
+**Look at a prop without the physics server:**
+`tools/godot_shot.sh /tmp/out.png "X Y Z YAW [--pitch DEG]" --scenario=dev/gate` writes the
+ZED eyes from that sub pose (world frame). `tools/send_pose.py` streams a pose if you'd
+rather fly around in the editor.
 
 ## Underwater look
 

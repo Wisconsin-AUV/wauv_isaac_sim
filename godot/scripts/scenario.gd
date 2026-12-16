@@ -31,7 +31,10 @@ func _ready() -> void:
 	if int(scen.get("version", 0)) != 0:
 		push_error("[scenario] %s: version %s not supported (want 0)" % [path, scen.get("version")])
 		return
-	var catalog = _read_json(path.get_base_dir().path_join("props.json"))
+	var catalog_path := path.get_base_dir().path_join("props.json")
+	if not FileAccess.file_exists(catalog_path):
+		catalog_path = scenarios_dir().path_join("props.json")
+	var catalog = _read_json(catalog_path)
 	if typeof(catalog) == TYPE_DICTIONARY:
 		catalog = catalog.get("props", catalog)
 	else:

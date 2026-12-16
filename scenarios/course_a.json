@@ -1,0 +1,90 @@
+{
+ "version": 0,
+ "description": "Full RoboSub 2026 course, laid out like course A of the handbook's Woollett course map (not to scale there, so positions are approximate): gate, path, slalom, path, bins, torpedoes, octagon with the resupply table. Start at the north (+y) wall facing south (-y).",
+ "spawn": {
+  "pos": [
+   -20.75,
+   11.5,
+   -0.2
+  ],
+  "yaw_deg": -90
+ },
+ "props": [
+  {
+   "type": "gate",
+   "pos": [
+    -20.75,
+    8.5,
+    -0.3
+   ],
+   "yaw_deg": -90,
+   "variant": "survey_left"
+  },
+  {
+   "type": "path_marker",
+   "pos": [
+    -20.8,
+    6.6,
+    -2.134
+   ],
+   "yaw_deg": -111
+  },
+  {
+   "type": "slalom",
+   "pos": [
+    -22.4,
+    2.5,
+    -2.134
+   ],
+   "yaw_deg": -90,
+   "variant": "full"
+  },
+  {
+   "type": "path_marker",
+   "pos": [
+    -21.0,
+    -0.2,
+    -2.134
+   ],
+   "yaw_deg": -15
+  },
+  {
+   "type": "bins",
+   "pos": [
+    -15.6,
+    -1.0,
+    -2.134
+   ],
+   "yaw_deg": -30
+  },
+  {
+   "type": "torpedo_board",
+   "pos": [
+    -16.0,
+    -6.25,
+    -1.254
+   ],
+   "yaw_deg": -90,
+   "variant": "ver1"
+  },
+  {
+   "type": "octagon",
+   "pos": [
+    -21.5,
+    -8.75,
+    0.0
+   ],
+   "yaw_deg": 0,
+   "variant": "repeat"
+  },
+  {
+   "type": "resupply_table",
+   "pos": [
+    -21.5,
+    -8.75,
+    -2.134
+   ],
+   "yaw_deg": 0
+  }
+ ]
+}
