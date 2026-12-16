@@ -68,6 +68,16 @@ server.py ◀── udp 9002 JSON ──▶ ArduSub SITL (container "sitl") ◀�
 reaches the host as `host.docker.internal`. Host networking isn't used because on Docker
 Desktop it's a beta toggle. Port and format details are in `docs/handoff/PROTOCOLS.md`.
 
+## auto_dev against the sim
+
+auto_dev's own perception, `vehicle_manager` and `gate_task` fly the sub in SITL, with
+`ros/wauv_sim_ros` standing in for the ZED's odometry ([ros/README.md](ros/README.md)):
+
+```sh
+./sim.sh --viso --scenario gate_task
+docker compose --profile portable run --rm ros-portable /sim_ws/src/run_auto_dev.sh
+```
+
 ## Running the pieces by hand
 
 These are the commands `./sim.sh` runs, for when you want each piece in its own terminal:
