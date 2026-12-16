@@ -3,3 +3,5 @@ numpy
 mujoco          # --backend mujoco (contacts); server.py runs without it on --backend simple
 pymavlink       # tools/sitl_check.py
 pytest          # tests/
+mcap            # tools/zed_reference.py (reads SVO2)
+opencv-python-headless  # tools/zed_reference.py
