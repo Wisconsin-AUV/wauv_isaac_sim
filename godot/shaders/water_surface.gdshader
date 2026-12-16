@@ -23,12 +23,11 @@ void vertex() {
 }
 
 // Slope of a sum of travelling waves; d(height)/dx, d(height)/dz.
-vec2 ripple_slope(vec2 p, float t) {
+vec2 ripple_slope(vec2 p, float t, int n) {
 	vec2 g = vec2(0.0);
 	float len = ripple_length;
 	float amp = ripple_height;
 	float ang = 0.4;
-	int n = water_quality > 0 ? 7 : 3;
 	for (int i = 0; i < n; i++) {
 		vec2 d = vec2(cos(ang), sin(ang));
 		float k = 6.2831 / len;
@@ -60,8 +59,12 @@ vec2 screen_of(vec3 world, mat4 view, mat4 proj) {
 
 void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD;
-	vec2 g = ripple_slope(wpos.xz, TIME);
+	vec2 g = ripple_slope(wpos.xz, TIME, water_quality > 0 ? 7 : 3);
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+	// The mirror image only follows the longer waves: the short ones would scatter a
+	// thin pipe's reflection into per-pixel sparkle that a real camera averages out.
+	vec2 g_lo = ripple_slope(wpos.xz, TIME, 3);
+	vec3 n_lo = normalize(vec3(-g_lo.x, 1.0, -g_lo.y));
 	vec3 i = normalize(wpos - cam);
 
 	if (cam.y < water_level) {
@@ -70,7 +73,7 @@ void fragment() {
 		// Mirror image of the pool, used for the reflected part everywhere.
 		vec3 refl = water_veil;
 		if (water_quality > 0) {
-			vec3 r = reflect(i, -n);
+			vec3 r = reflect(i, -n_lo);
 			vec2 uv = screen_of(wpos + r * 2.0, VIEW_MATRIX, PROJECTION_MATRIX);
 			if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
 				vec3 hit = world_at(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
