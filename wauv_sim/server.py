@@ -44,6 +44,51 @@ SERVO_FORMATS = {
     29569: struct.Struct("<HHI32H"),     # 72 bytes
 }
 DEFAULT_POSE_ADDR = "127.0.0.1:9100"
+SUB_MAGIC = b"WSUB"
+SUB_TTL = 5.0                       # [s] a subscriber that stops renewing is dropped after this
+
+
+class PoseSubscribers:
+    """Pull side of pose v0: a client sends b"WSUB" to --pose-sub-port about once a second and
+    gets every pose packet back from that same socket. Meant for receivers inside Docker on a
+    Mac, where a published UDP port can't be relied on but replies to a container's own
+    outbound packets always find their way back through the NAT."""
+
+    def __init__(self, port):
+        self.sock = None
+        self.clients = {}                           # addr -> wall time of last WSUB
+        if port:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.sock.bind(("", port))
+            self.sock.setblocking(False)
+
+    def poll(self, now):
+        if self.sock is None:
+            return
+        while True:
+            try:
+                data, addr = self.sock.recvfrom(64)
+            except (BlockingIOError, OSError):
+                break
+            if data[:4] == SUB_MAGIC:
+                if addr not in self.clients:
+                    print(f"[WAUV] pose subscriber {addr[0]}:{addr[1]}", flush=True)
+                self.clients[addr] = now
+        for addr, seen in list(self.clients.items()):
+            if now - seen > SUB_TTL:
+                print(f"[WAUV] pose subscriber {addr[0]}:{addr[1]} timed out", flush=True)
+                del self.clients[addr]
+
+    def send(self, pkt):
+        for addr in self.clients:
+            try:
+                self.sock.sendto(pkt, addr)
+            except OSError:
+                pass
+
+    def close(self):
+        if self.sock is not None:
+            self.sock.close()
 
 
 def parse_servo(data):
@@ -85,6 +130,8 @@ def main(argv=None):
     ap.add_argument("--pose-addr", "--render-addr", dest="pose_addr", action="append", metavar="HOST:PORT",
                     help=f"pose v0 destination, repeatable (default {DEFAULT_POSE_ADDR}); "
                          "e.g. Godot on :9100 and the sim odometry node on :9101")
+    ap.add_argument("--pose-sub-port", type=int, default=9102,
+                    help="clients that send b'WSUB' here get pose v0 back (0 disables); see PoseSubscribers")
     ap.add_argument("--backend", choices=sorted(BACKENDS), default="simple",
                     help="rigid body + collisions: simple (numpy, wall clamp) or mujoco (contacts, friction, props)")
     ap.add_argument("--scenario", help="scenario v0 name or path; sets the spawn and, with mujoco, prop collisions")
@@ -109,12 +156,14 @@ def main(argv=None):
     sitl_sock.bind(("", args.sitl_port))
     pose_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     pose_sock.setblocking(False)
+    subs = PoseSubscribers(args.pose_sub_port)
 
     signal.signal(signal.SIGTERM, _sigterm)        # the launcher stops us with SIGTERM
 
     dests = ", ".join(f"{h}:{p}" for h, p in pose_addrs)
     print(f"[WAUV] {body.name} backend @ {args.hz:g} Hz: SITL JSON on udp/{args.sitl_port}, "
           f"poses -> {dests} every {args.render_every} steps"
+          + (f" (+ WSUB subscribers on udp/{args.pose_sub_port})" if args.pose_sub_port else "")
           + (f", scenario {args.scenario} ({len(scen.boxes)} boxes)" if scen else ""), flush=True)
 
     t, step, seq = 0.0, 0, 0
@@ -191,6 +240,8 @@ def main(argv=None):
                         pose_sock.sendto(pkt, dest)
                     except OSError:                 # receiver not running / buffer full: drop
                         pass
+                subs.poll(time.monotonic())
+                subs.send(pkt)
                 seq = (seq + 1) & 0xFFFFFFFF
 
             if addr is not None:
@@ -209,6 +260,7 @@ def main(argv=None):
     finally:
         sitl_sock.close()
         pose_sock.close()
+        subs.close()
 
 
 def _sigterm(*_):

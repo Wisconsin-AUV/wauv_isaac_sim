@@ -42,14 +42,23 @@ echo "[sitl] params: $SITL_PARAMS"
 ardusub --model "JSON:$PHYSICS_IP" --speedup "$SITL_SPEEDUP" --defaults "$SITL_PARAMS" \
         --home "$SITL_HOME" --sim-address "$PHYSICS_IP" -I0 "${WIPE[@]}" &
 SITL_PID=$!
-trap 'kill $SITL_PID 2>/dev/null; wait $SITL_PID 2>/dev/null' EXIT INT TERM
 
-# MAVProxy only exists to fan the link out; the console is reachable with
-#   docker compose exec sitl mavproxy.py --master tcp:127.0.0.1:5763
-MAVPROXY_ARGS=(--master tcp:127.0.0.1:5760 --out "udp:$GCS_IP:14550" --out "udp:$GCS_IP:14551"
-               --state-basedir /tmp --non-interactive)
-for i in $(seq 1 50); do
-    mavproxy.py "${MAVPROXY_ARGS[@]}" && break
-    kill -0 $SITL_PID 2>/dev/null || exit 1
-    sleep 0.2
+# Both run in the background so a TERM from `docker stop` is handled at once: bash holds
+# traps until a foreground child exits.
+for _ in $(seq 1 100); do
+    ss -ltn | grep -q ':5760 ' && break
+    sleep 0.1
 done
+# MAVProxy only fans the link out; for a console use
+#   docker compose exec sitl mavproxy.py --master tcp:127.0.0.1:5763
+mavproxy.py --master tcp:127.0.0.1:5760 --out "udp:$GCS_IP:14550" --out "udp:$GCS_IP:14551" \
+            --state-basedir /tmp --non-interactive &
+MAV_PID=$!
+
+# MAVProxy can take longer than docker's stop timeout to quit on TERM and holds nothing
+# worth saving here, so it gets KILL
+stop() { kill -TERM $SITL_PID 2>/dev/null; kill -KILL $MAV_PID 2>/dev/null; }
+trap stop INT TERM
+wait -n $SITL_PID $MAV_PID || true
+stop || true
+wait

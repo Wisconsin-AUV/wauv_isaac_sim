@@ -1,2 +1,3 @@
 docker/ov-data/
 .venv/
+.sitl/

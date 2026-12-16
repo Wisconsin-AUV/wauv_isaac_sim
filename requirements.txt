@@ -1,0 +1,4 @@
+# portable sim (server.py, launcher, tools). Isaac's run_sub.py uses Isaac's own python.
+numpy
+mujoco          # --backend mujoco (contacts); server.py runs without it on --backend simple
+pymavlink       # tools/sitl_check.py

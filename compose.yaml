@@ -1,6 +1,14 @@
-# Editor (GUI over WebRTC):   docker compose up -d sim ros
-# Run the sim script:         docker compose --profile run up sim-run
-# Shell in ROS:               docker compose exec ros bash
+# NVIDIA / Isaac path
+#   Editor (GUI over WebRTC):   docker compose up -d sim ros
+#   Run the sim script:         docker compose --profile run up sim-run
+#   Shell in ROS:               docker compose exec ros bash
+#
+# Portable path (Mac or any machine, no GPU). ./sim.sh drives these for you.
+#   ArduSub SITL:               docker compose --profile portable up sitl
+#   + ROS 2 / MAVROS shell:     docker compose --profile portable run --rm ros-portable
+#
+# auto_dev is mounted from ../auto_dev; point AUTO_DEV_DIR elsewhere if your checkout lives
+# somewhere else (AUTO_DEV_DIR=~/code/auto_dev docker compose ...).
 
 x-common: &common
   network_mode: host      # DDS, ZED stream, WebRTC, SITL UDP: no NAT
@@ -9,6 +17,14 @@ x-common: &common
     resources:
       reservations:
         devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+# Docker Desktop on a Mac runs containers in a Linux VM. Host networking there is a beta
+# toggle and shared memory can't cross the VM, so the portable services use the default
+# bridge: published ports reach them from macOS, and they reach macOS (server.py, QGC) at
+# host.docker.internal. The extra_hosts line makes that name work on Linux too.
+x-portable: &portable
+  profiles: ["portable"]
+  extra_hosts: ["host.docker.internal:host-gateway"]
 
 x-sim: &sim
   <<: *common
@@ -60,7 +76,40 @@ services:
       - ROS_DOMAIN_ID=0
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
     volumes:
-      - ../WAUV_autonomous_deployment:/workspace   # your sub code, as a sibling repo
+      - ${AUTO_DEV_DIR:-../auto_dev}:/workspace   # your sub code, as a sibling repo
+      - ./config:/config:ro
+
+  # ---------------------------------------------------------------- portable (no GPU)
+  sitl:                      # ArduSub SITL, physics from wauv_sim/server.py on the host
+    <<: *portable
+    build: { context: ., dockerfile: docker/sitl.dockerfile }
+    image: wauv-sitl
+    init: true               # forward Ctrl-C / docker stop to ardusub and MAVProxy
+    environment:
+      - PHYSICS_HOST=${PHYSICS_HOST:-host.docker.internal}
+      - GCS_HOST=${GCS_HOST:-host.docker.internal}
+      - SITL_EXTRA_PARAMS=${SITL_EXTRA_PARAMS-/config/wauv_sitl_standalone.parm}
+      - SITL_WIPE=${SITL_WIPE:-1}
+    ports:
+      - "5762:5762"          # spare SITL serial: MAVROS or a second GCS
+      - "5763:5763"          # spare SITL serial: MAVProxy console
+    volumes:
+      - ./config:/config:ro
+
+  ros-portable:              # ROS 2 Humble + MAVROS, no ZED SDK
+    <<: *portable
+    build: { context: ., dockerfile: docker/ros_portable.dockerfile }
+    image: wauv-ros-portable
+    stdin_open: true
+    tty: true
+    environment:
+      - ROS_DOMAIN_ID=0
+      - FCU_URL=tcp://sitl:5762  # MAVROS: ros2 run mavros mavros_node --ros-args -p fcu_url:=$$FCU_URL
+      # pose v0 from server.py: send b"WSUB" here once a second and read the replies (PROTOCOLS.md).
+      # Not a published port: Docker Desktop loses those for UDP the host sends to first.
+      - WAUV_POSE_SUB=host.docker.internal:9102
+    volumes:
+      - ${AUTO_DEV_DIR:-../auto_dev}:/workspace
       - ./config:/config:ro
 
 volumes:

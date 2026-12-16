@@ -77,6 +77,7 @@ def thruster_wrench(pwm, R_wb=None, z=None):
     pwm = np.asarray(pwm, float)
     v = np.clip((pwm - 1500.0) / 400.0, -1.0, 1.0)
     v[np.abs(pwm - 1500.0) <= ESC_DEADBAND] = 0.0
+    v[(pwm < 1000.0) | (pwm > 2000.0)] = 0.0   # no valid pulse (ArduSub sends 0 before its outputs start): ESC stops
 
     f = np.polyval(THR_POLY, v)[:, None] * THR_DIR
 
