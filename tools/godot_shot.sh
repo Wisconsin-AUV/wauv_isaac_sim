@@ -2,8 +2,7 @@
 # Render one ZED-eye screenshot from a chosen pose, without the physics server.
 #   tools/godot_shot.sh OUT.png "X Y Z YAW [--pitch DEG]" [godot user args...]
 # e.g. tools/godot_shot.sh /tmp/gate.png "2 0 -1 0" --scenario=gate_task --port=9111
-# Writes OUT.png (main window) plus OUT_left.png / OUT_right.png (the processed eyes).
-# Pass --port=N to run several at once.
+# Writes OUT.png (main window) and OUT_left.png / OUT_right.png. --port=N to run several at once.
 set -e
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out=$1; pose=$2; shift 2

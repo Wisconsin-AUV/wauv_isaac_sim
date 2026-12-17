@@ -1,6 +1,5 @@
-# Overlay on wauv_sitl.parm for flying with nothing feeding VIO (no auto_dev, no sim odometry
-# node): compass for yaw, no horizontal position. MANUAL, STABILIZE and ALT_HOLD work.
-# POSHOLD and GUIDED need XY, so they need wauv_sitl.parm alone plus /mavros/odometry/out.
+# Overlay on wauv_sitl.parm for flying without VIO: compass yaw, no XY. MANUAL, STABILIZE
+# and ALT_HOLD work, POSHOLD and GUIDED don't.
 VISO_TYPE,0
 EK3_SRC1_POSXY,0
 EK3_SRC1_VELXY,0

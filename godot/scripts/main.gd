@@ -1,28 +1,28 @@
 extends Node3D
-## WAUV Godot renderer: builds the whole scene in code, places the sub at the newest
-## pose received over UDP from wauv_sim/server.py, renders the ZED stereo pair, and
-## hands both eyes to the (stubbed) ROS bridge once per frame.
+## Builds the scene in code, puts the sub at the newest pose from wauv_sim/server.py,
+## renders the ZED pair and streams it over frame stream v0 (sensor_bridge.gd).
 ##
-## Command-line user args (after `--`):
+## User args (after `--`):
 ##   --port=9100              UDP port to listen on
 ##   --view=zed|chase         initial main-window view
 ##   --eye-res=1280x720       ZED eye SubViewport resolution (default 640x360)
-##   --debug-pose             print received poses + resulting Godot transform
-##   --screenshot=/abs.png    render a few frames, save main window (+ _left/_right eye PNGs), quit
-##   --quit-after-sec=N       quit after N seconds (for headless smoke tests)
-##   --fly                    drive the sub with WASD + mouse instead of the server (see fly_controller.gd)
-##   --scenario=NAME          place the props of scenarios/NAME.json (and start the sub at its spawn)
+##   --debug-pose             print received poses and the Godot transform
+##   --screenshot=/abs.png    save the main window and _left/_right eye PNGs after a few frames, then quit
+##   --quit-after-sec=N       quit after N seconds
+##   --fly                    drive the sub with WASD + mouse instead of the server (fly_controller.gd)
+##   --scenario=NAME          place the props of scenarios/NAME.json and start at its spawn
+##   --stream-port=9200       frame stream TCP port; --no-stream turns it off
 
 const PoseReceiverScript := preload("res://scripts/pose_receiver.gd")
 const PoolScript := preload("res://scripts/pool.gd")
 const SubScript := preload("res://scripts/sub.gd")
-const RosBridgeStubScript := preload("res://scripts/ros_bridge_stub.gd")
+const SensorBridgeScript := preload("res://scripts/sensor_bridge.gd")
 const UnderwaterEnvScript := preload("res://scripts/underwater_env.gd")
 const ZedCameraScript := preload("res://scripts/zed_camera.gd")
 const ScenarioScript := preload("res://scripts/scenario.gd")
 const FlyScript := preload("res://scripts/fly_controller.gd")
 
-## Spawn pose when no packet has arrived yet: world (0, 0, -0.5) -> Godot (0, -0.5, 0).
+## Spawn before the first packet: world (0, 0, -0.5).
 const SPAWN_WORLD := Vector3(0.0, 0.0, -0.5)
 
 @export_group("Network")
@@ -45,7 +45,7 @@ var underwater: UnderwaterEnvScript
 var zed: ZedCameraScript
 var scenario: ScenarioScript
 var fly: FlyScript
-var ros_stub: RosBridgeStubScript
+var bridge: SensorBridgeScript
 var chase_cam: Camera3D
 var zed_display: TextureRect
 var hud: Label
@@ -65,7 +65,7 @@ var _screenshot_taken := false
 func _ready() -> void:
 	_parse_user_args()
 	if DisplayServer.get_name() == "headless":
-		Engine.max_fps = 60  # don't spin a core at 100% in headless smoke tests
+		Engine.max_fps = 60  # don't spin a core at 100% headless
 
 	underwater = UnderwaterEnvScript.new()
 	add_child(underwater)
@@ -87,6 +87,7 @@ func _ready() -> void:
 	if scenario and scenario.has_spawn:
 		sub.position = scenario.spawn_godot_position()
 		sub.rotation.y = deg_to_rad(scenario.spawn_yaw_deg)
+	sub.stereo_baseline = ZedCameraScript.read_profile().baseline_m
 	add_child(sub)
 	zed = ZedCameraScript.new(sub, underwater)
 	add_child(zed)
@@ -106,9 +107,8 @@ func _ready() -> void:
 	receiver.port = port
 	add_child(receiver)
 
-	ros_stub = RosBridgeStubScript.new()
-	ros_stub.name = "RosBridgeStub"
-	add_child(ros_stub)
+	bridge = SensorBridgeScript.new(sub, zed)
+	add_child(bridge)
 
 	_build_hud()
 	_update_chase(0.0, true)
@@ -168,8 +168,8 @@ func _set_view(v: View) -> void:
 		zed_display.visible = false
 		chase_cam.make_current()
 	else:
-		# Main window just displays the left eye's SubViewport texture; with no
-		# current camera the main viewport doesn't render the 3D scene a second time.
+		# Show the left eye's texture. With no current camera the main viewport doesn't
+		# render the scene again.
 		zed_display.visible = true
 		chase_cam.clear_current(false)
 
@@ -189,8 +189,11 @@ func _process(delta: float) -> void:
 	_update_chase(delta, false)
 	_update_hud()
 
-	# Once per rendered frame, stamped with the pose's sim time.
-	ros_stub.publish_stereo(zed.left_image, zed.right_image, receiver.sim_time)
+	# Flying has no pose stream, so frames count as seq and wall time stands in for sim time.
+	if fly:
+		bridge.capture(_frames, _elapsed)
+	else:
+		bridge.capture(receiver.seq, receiver.sim_time)
 
 	if _screenshot_path != "" and not _screenshot_taken and _frames >= 30:
 		_screenshot_taken = true
@@ -201,7 +204,7 @@ func _process(delta: float) -> void:
 
 
 func _update_chase(delta: float, snap: bool) -> void:
-	# Follow the sub's yaw only (no roll/pitch) so the chase view stays level.
+	# Yaw only, so the chase view stays level.
 	var fwd: Vector3 = -sub.global_transform.basis.z
 	fwd.y = 0.0
 	if fwd.length_squared() > 1e-4:
@@ -234,6 +237,7 @@ func _update_hud() -> void:
 		lines.append("seq %d   sim_time %.3f s   %.1f pkt/s" % [receiver.seq, receiver.sim_time, receiver.packets_per_sec])
 	else:
 		lines.append("no pose yet (sub at spawn)")
+	lines.append(bridge.status_line())
 	hud.text = "\n".join(lines)
 
 

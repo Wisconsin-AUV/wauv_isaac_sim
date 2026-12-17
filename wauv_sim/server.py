@@ -5,17 +5,15 @@
                                [--pose-addr HOST:PORT ...] [--sitl-port 9002]
                                [--spawn X Y Z] [--yaw DEG] [--hz 240] [--render-every 8]
 
-Replaces the PhysX rigid body of run_sub.py (see wauv_sim/body.py for the backends) and talks
-to ArduSub SITL over the ArduPilot JSON backend (UDP) with the same lockstep as run_sub.py:
-  * before SITL connects, or after 1 s of silence from it, the sim free-runs in real time
-  * once a servo packet arrives: block for a servo packet, do exactly one physics step, reply
+Stands in for run_sub.py's PhysX body (backends in wauv_sim/body.py) and talks to ArduSub
+SITL over the JSON backend with the same lockstep:
+  * no SITL yet, or 1 s of silence from it: free-run in real time
+  * otherwise: wait for a servo packet, step physics once, reply
 
-Clock: sim_time starts at 0 when this process starts and only ever moves forward, through
-SITL connects, disconnects and restarts. Restarting server.py restarts it from 0 (pose
-receivers resync on the seq jump; ArduSub logs "Detected physics reset" and carries on).
+sim_time starts at 0 with this process and only moves forward, across SITL restarts.
+Restarting server.py resets it to 0; ArduSub logs "Detected physics reset" and carries on.
 
-Pose v0 (docs/handoff/PROTOCOLS.md) goes to every --pose-addr every --render-every steps,
-fire and forget:
+Pose v0 (docs/handoff/PROTOCOLS.md) goes to every --pose-addr every --render-every steps:
 
     struct.pack("<4sI8d", b"WAUV", seq, sim_time, px, py, pz, qw, qx, qy, qz)   # 72 bytes
 """
@@ -36,9 +34,8 @@ POSE_FMT = "<4sI8d"
 POSE_MAGIC = b"WAUV"
 assert struct.calcsize(POSE_FMT) == 72
 
-# ArduPilot JSON backend servo packets. SITL builds with 32 servo channels on any board with
-# room for them (all desktop SITL), so expect the 32-channel form; the 16-channel one is
-# what smaller builds and older releases send.
+# ArduPilot JSON backend servo packets. Desktop SITL sends 32 channels, smaller or older
+# builds send 16.
 SERVO_FORMATS = {
     18458: struct.Struct("<HHI16H"),     # 40 bytes
     29569: struct.Struct("<HHI32H"),     # 72 bytes
@@ -49,10 +46,9 @@ SUB_TTL = 5.0                       # [s] a subscriber that stops renewing is dr
 
 
 class PoseSubscribers:
-    """Pull side of pose v0: a client sends b"WSUB" to --pose-sub-port about once a second and
-    gets every pose packet back from that same socket. Meant for receivers inside Docker on a
-    Mac, where a published UDP port can't be relied on but replies to a container's own
-    outbound packets always find their way back through the NAT."""
+    """Pull side of pose v0: a client sends b"WSUB" to --pose-sub-port once a second and gets
+    every pose packet back on that socket. For containers on Docker Desktop, where published
+    UDP ports are unreliable but replies to outbound packets get through."""
 
     def __init__(self, port):
         self.sock = None
@@ -174,7 +170,7 @@ def main(argv=None):
     stat_wall, stat_t = time.perf_counter(), 0.0
     try:
         while True:
-            # ---- wait for the next step: real-time pacing (free-run) or a servo packet (lockstep)
+            # ---- wait for the next step: real time (free-run) or a servo packet (lockstep)
             data, addr = None, None
             if sitl is None:
                 now = time.perf_counter()
@@ -215,8 +211,8 @@ def main(argv=None):
                 elif last_frame is not None and frame < last_frame:
                     print("[WAUV] SITL restarted (frame count went back); sim_time keeps running", flush=True)
                 sitl = addr
-                # SITL starts at its own loop rate and adapts to our timestamps, so only a
-                # mismatch that outlasts the first few seconds means the configs disagree
+                # SITL adapts its rate to our timestamps, so only a mismatch that outlasts
+                # the first few seconds means the configs disagree
                 if not warned_rate and step > 5 * args.hz and rate and abs(rate - args.hz) > 0.5:
                     print(f"[WAUV] SITL runs at {rate} Hz but physics at {args.hz:g} Hz; set SIM_RATE_HZ "
                           f"or --hz so they match", flush=True)

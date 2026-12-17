@@ -1,8 +1,8 @@
-"""Rigid-body backends for server.py. Each one stands in for the PhysX body of run_sub.py:
-it applies the wauv_sim.physics wrench every step and integrates, colliding with the pool.
+"""Rigid-body backends for server.py, standing in for run_sub.py's PhysX body. Each applies
+the wauv_sim.physics wrench every step, integrates, and collides with the pool.
 
-    SimpleBody   numpy only; semi-implicit Euler and a box clamp against the walls and floor
-    MujocoBody   MuJoCo contacts (friction, spin from glancing hits, scenario props)
+    SimpleBody   numpy, semi-implicit Euler, box clamp against walls and floor
+    MujocoBody   MuJoCo contacts, scenario props included
 
 Frames: world x forward/north, y left/west, z up, z=0 water surface. Body FLU. Quaternions
 wxyz, body->world.
@@ -65,8 +65,8 @@ class Body:
         raise NotImplementedError
 
     def imu(self):
-        """(gyro, accel) FRD, like Isaac IMUSensor with read_gravity=True ("+g up at rest").
-        The accel is the kinematic one, contacts included, as a real IMU feels a wall hit."""
+        """(gyro, accel) FRD, like Isaac IMUSensor with read_gravity=True (+g up at rest).
+        Accel includes contacts, so wall hits show up like on a real IMU."""
         f_b = self.R.T @ (self.acc - G_WORLD)       # specific force, FLU: (0, 0, +9.81) at rest
         return FLU_TO_FRD @ self.w_b, FLU_TO_FRD @ f_b
 
@@ -120,7 +120,7 @@ class SimpleBody(Body):
                 self.v[i] = min(self.v[i], 0.0)
 
 
-# Contact parameters. Tile on a plastic/aluminium frame is slippery; 0.4 is a guess.
+# Contact parameters. 0.4 is a guess for tile on plastic/aluminium.
 FRICTION = 0.4
 WALL_T = 0.5            # wall slab thickness, outside the pool
 WALL_TOP = POOL_DECK_Z + 1.0

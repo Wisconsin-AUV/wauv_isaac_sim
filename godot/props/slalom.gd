@@ -1,60 +1,25 @@
 extends "res://scripts/prop.gd"
 ## RoboSub 2026 Task 2, Avoid Debris (slalom).
 ##
-## One "set" is a 1/2" PVC bar lying across the course on the pool floor with three
-## sealed 1" PVC pipes (3 ft, capped at both ends, so they float) tethered above it:
-## WHITE at the left end, RED in the middle, WHITE at the right end. The sub threads
-## each set between the red pipe and one of the whites, on the same side it took at the
-## gate. The course has three sets, joined into one floor frame by a 1/2" spine.
+## One set is a 1/2" PVC bar on the floor with three capped 1" floats tethered above it:
+## white left, red middle, white right. The course is three sets joined by a 1/2" spine.
 ##
-## Origin: on the pool floor directly under the red pipe of the set (variant "full":
-## under the red pipe of the MIDDLE set). Front (+Z) is the side the sub comes from;
-## the bar runs along X, the pipes stand along +Y.
+## Origin is on the floor under the red pipe (for "full", the middle set's red pipe).
+## Front (+Z) faces the sub, the bar runs along X, floats stand along +Y.
 ##
 ## Variants:
-##   ""      one set (bar, three fittings, three pipes, tethers). Place three of these
-##           to make the course (offsets below), which keeps collision per set.
-##   "full"  the whole drawn assembly: three sets plus the spine that ties them.
-##           Sets in Godot prop coords (x right, z toward the approaching sub):
-##             set 1 (first reached)  x = +1.000 m, z = +2.003 m
-##             set 2                  x =  0,       z =  0
-##             set 3 (last)           x = +0.595 m, z = -2.003 m
-##           i.e. in the world-style frame (x forward, y left): (-2.003, -1.000),
-##           (0, 0), (+2.003, -0.595). Each next set is shifted sideways so the gap
-##           doesn't line up behind the previous one.
+##   ""      one set. Place three to make the course, which keeps collision per set.
+##   "full"  all three sets plus the spine, at SET_OFFSETS (each set shifted sideways so
+##           the gaps don't line up)
 ##
-## Sources:
-##   Handbook 2026 3.2.3 + task-elements table: 1" PVC, white/red, 3 ft (0.9 m) tall,
-##     white-red-white left to right, three sets, moored to the floor at different
-##     heights, floating vertically. Top view (handbook p. 47) shows the sideways
-##     stagger in the same sense as the drawing.
-##   Task02_Debris_Full.pdf (RoboNation, DKN 23 May 2026), BOM per course:
-##     6x 1/2" sch40 pipe 60"  -> two per bar, joined by the centre tee
-##     9x 1/2" tee             -> centre tee (branch toward +Z, spine) and two end
-##                                tees (branch up, Detail B) per bar
-##     9x 1" sch40 pipe 36"    -> the floats; 18x 1" cap, two per float
-##     4x 1/2" pipe 39" + 2x 1/2" coupler -> two spines of 39"+coupler+39" (Detail C)
-##   Dimensioned on the drawing: set pitch 78.85" (2002.9 mm) along the course,
-##     60" (1524 mm) bar half, 1000 mm sideways shift of set 1 against set 2.
-##   Scaled from the drawing (no dimension given): set 3 shifted 23.4" (595 mm) right of
-##     set 2 (plan view, 3.84 px/in, about +-5 mm); float heights from the isometric
-##     (6.2 px/in vertical): cap bottom 0.30 m above the bar for the whites, 0.35 m for
-##     the red. The handbook says the moorings vary; these are the drawn ones.
-##     The 78.85" pitch checks out against the BOM: tee socket (0.35") + 39" + coupler
-##     + 39" + half the 1/2" bar = 78.85".
-##   Fitting sizes are typical ASTM D2466 sch40 socket fittings (approximate, not on the
-##     drawing): 1/2" tee and coupler body 1.13" OD, tee run 2.44" with 0.35" centre to
-##     socket bottom, coupler 1.69" long; 1" cap 1.60" OD, 1.45" long, 0.5" proud of the
-##     pipe end.
-##
-## Assumptions: the frame rests on the floor (tee bodies touching it); the floats are
-## tied to the bar's tees with light cord (not drawn on the drawing; 4 mm here); the
-## red floats are red over their full length including the caps (painted), as drawn.
+## Sizes are from RoboNation's Task02_Debris_Full.pdf and the 2026 handbook (3.2.3). Set 3's
+## shift and the float heights are scaled off the drawing. Fitting sizes are typical sch40,
+## not from the drawing. Tethers are 4 mm cord.
 
 const BAR_OD: float = PVC_OD["1/2"]
 const FLOAT_OD: float = PVC_OD["1"]
 
-const SET_PITCH := 78.85 * IN  # bar to bar along the course (drawing, 2002.9 mm)
+const SET_PITCH := 78.85 * IN  # bar to bar along the course
 const SET_OFFSETS := [  # Godot prop coords of each set's red pipe foot, variant "full"
 	Vector3(1.000, 0.0, SET_PITCH),
 	Vector3(0.0, 0.0, 0.0),
@@ -75,7 +40,7 @@ const BAR_Y := TEE_OD * 0.5  # bar centreline above the floor
 
 const FLOAT_PIPE := 36.0 * IN
 const FLOAT_LEN := FLOAT_PIPE + 2.0 * CAP_PROUD  # cap end to cap end
-const GAP_WHITE := 0.30  # bar centreline to bottom of float (scaled from drawing)
+const GAP_WHITE := 0.30  # bar centreline to bottom of float
 const GAP_RED := 0.35
 
 const CORD_D := 0.004

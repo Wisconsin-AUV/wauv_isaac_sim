@@ -1,6 +1,5 @@
-# ArduSub SITL + MAVProxy only. No CUDA, no ROS, builds natively on arm64 (Apple Silicon)
-# and amd64. This is what the portable sim uses; docker/ros.dockerfile carries the same
-# SITL for the NVIDIA / Isaac path.
+# ArduSub SITL + MAVProxy for the portable sim, arm64 and amd64. docker/ros.dockerfile has
+# the same SITL for the Isaac path.
 FROM ubuntu:22.04
 
 ARG ARDUPILOT_REF=Sub-4.7.3

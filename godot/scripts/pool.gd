@@ -1,17 +1,14 @@
 extends Node3D
-## Pool geometry, rebuilt from the numbers in assets/world.usda (Godot can't import USD):
+## Pool geometry from assets/world.usda (Godot can't import USD):
 ##   50 m along world x  -> Godot Z extent
 ##   25 m along world y  -> Godot X extent
 ##   floor  z = -2.134   -> Godot y = -2.134
 ##   water  z =  0       -> Godot y =  0
 ##   deck   z = +0.305   -> Godot y = +0.305
-## Centered on the world origin. Interior surfaces are single-sided quads facing
-## inward (visible from inside the pool), plus a simple deck ring around the top.
+## Centred on the origin. Inward-facing quads plus a deck ring.
 ##
-## Pool_Texture.png is not a tiling texture: it is a UV atlas (two wall strips with
-## lane-end targets on top, the floor lane grid at the bottom). Each surface samples
-## its region of the atlas via uv1_scale/uv1_offset, matching how the USD pool model
-## uses it.
+## Pool_Texture.png is a UV atlas, not a tile: two wall strips and the floor grid. Each
+## surface samples its own region through uv1_scale/uv1_offset.
 
 const TEXTURE_PATH := "res://assets/Pool_Texture.png"
 
@@ -25,15 +22,14 @@ const UV_FLOOR := Rect2(0.02, 0.495, 0.96, 0.425)     # floor lane grid
 @export var depth: float = 2.134
 @export var deck_height: float = 0.305
 @export var deck_width: float = 4.0
-## Tint multiplied onto the (white/black) tile texture. Also the fallback color.
+## Multiplied onto the tile texture. Also the fallback colour.
 @export var tile_tint: Color = Color(0.7, 0.85, 0.95)
 @export var water_color: Color = Color(0.35, 0.65, 0.8, 0.3)
 
 var tile_texture: Texture2D
 
-## Material hooks for the underwater look (scripts/underwater_env.gd sets them before
-## the pool is built). tile_material_hook(region, texture, tint) -> Material and
-## water_material_hook() -> Material replace the plain materials below.
+## Set by underwater_env.gd before the pool is built, to replace the plain materials.
+## tile_material_hook(region, texture, tint) -> Material, water_material_hook() -> Material.
 static var tile_material_hook: Callable
 static var water_material_hook: Callable
 
@@ -49,13 +45,13 @@ func _build() -> void:
 	var wall_h := depth + deck_height
 	var wall_cy := (deck_height - depth) * 0.5
 
-	# Floor: PlaneMesh faces +Y. Rotate 90 deg so the atlas' long axis runs along Godot Z.
+	# Rotate 90 deg so the atlas' long axis runs along Godot Z.
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(length_x_world, width_y_world)
 	_add_mesh("Floor", floor_mesh, _tile_material(UV_FLOOR),
 		Vector3(0, -depth, 0), Vector3(0, 90, 0))
 
-	# Walls: QuadMesh faces +Z; rotate so each faces the pool interior.
+	# QuadMesh faces +Z, rotate each wall to face inward.
 	var long_wall := QuadMesh.new()
 	long_wall.size = Vector2(length_x_world, wall_h)
 	var short_wall := QuadMesh.new()
@@ -67,7 +63,7 @@ func _build() -> void:
 	_add_mesh("WallNorth", short_wall, short_mat, Vector3(0, wall_cy, -hz), Vector3.ZERO)     # world +x end
 	_add_mesh("WallSouth", short_wall, short_mat, Vector3(0, wall_cy, hz), Vector3(0, 180, 0)) # world -x end
 
-	# Deck ring (top at deck_height).
+	# Deck ring.
 	var deck_mat := StandardMaterial3D.new()
 	deck_mat.albedo_color = Color(0.82, 0.82, 0.8)
 	deck_mat.roughness = 0.9
@@ -82,7 +78,7 @@ func _build() -> void:
 	_add_mesh("DeckNorth", short_deck, deck_mat, Vector3(0, dy, -hz - deck_width * 0.5), Vector3.ZERO)
 	_add_mesh("DeckSouth", short_deck, deck_mat, Vector3(0, dy, hz + deck_width * 0.5), Vector3.ZERO)
 
-	# Water surface at y=0, semi-transparent, visible from both sides.
+	# Water surface at y = 0, visible from both sides.
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(width_y_world, length_x_world)
 	var water_mat: Material
@@ -126,9 +122,8 @@ func _tile_material(region: Rect2) -> Material:
 	return m
 
 
-## Loads the PNG straight from disk when running from the project folder, so a
-## fresh clone works even before the editor has imported anything into .godot/.
-## Falls back to the imported resource (exported builds), then to a plain color.
+## Reads the PNG from disk so a fresh clone works before an editor import. Falls back
+## to the imported resource, then a plain colour.
 func _load_tile_texture() -> Texture2D:
 	if FileAccess.file_exists(TEXTURE_PATH):
 		var bytes := FileAccess.get_file_as_bytes(TEXTURE_PATH)

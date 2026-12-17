@@ -1,25 +1,23 @@
 extends Node
-## Receives the sub pose from the Python physics server (wauv_sim/server.py).
+## Receives the sub pose from wauv_sim/server.py.
 ##
-## Wire format (fixed contract), one UDP datagram per pose, 72 bytes, little-endian:
+## One UDP datagram per pose, 72 bytes, little-endian:
 ##   offset  0: 4 bytes  magic "WAUV"
 ##   offset  4: uint32   seq
 ##   offset  8: float64  sim_time [s]
 ##   offset 16: float64  px, py, pz        world position [m]
 ##   offset 40: float64  qw, qx, qy, qz    body->world rotation
-## World frame: x forward/north, y left/west, z up (right-handed, Z-up, surface at z=0).
-## Body frame: FLU (x forward, y left, z up).
+## World: x forward/north, y left/west, z up, surface at z = 0. Body: FLU.
 ##
-## Each frame all pending datagrams are drained; only the newest (by seq) is kept.
+## Each frame drains the socket and keeps only the newest seq.
 
 signal pose_received(seq: int, sim_time: float)
 
 const PACKET_SIZE := 72
 const MAGIC := "WAUV"
-## A seq this far *behind* the last accepted one is treated as a server restart.
+## A seq this far behind the last one means the server restarted.
 const RESTART_BACKJUMP := 1000
-## If packets keep arriving but none was newer for this long, assume the server
-## restarted with a small seq and resync to it.
+## Packets arriving but none newer for this long also means a restart, so resync.
 const RESYNC_AFTER_MSEC := 500
 
 @export var port: int = 9100
@@ -28,10 +26,10 @@ const RESYNC_AFTER_MSEC := 500
 var has_pose := false
 var seq: int = 0
 var sim_time: float = 0.0
-## Pose already converted to Godot convention (Y-up, -Z forward, X right).
+## Pose in Godot convention (Y up, -Z forward, X right).
 var godot_position := Vector3.ZERO
 var godot_rotation := Quaternion.IDENTITY
-## Raw source-frame values of the newest packet (for debugging / HUD).
+## Raw values of the newest packet, for the HUD.
 var world_position := Vector3.ZERO
 var world_quat_wxyz := Vector4(1, 0, 0, 0)
 
@@ -85,14 +83,14 @@ func poll() -> bool:
 		_rate_count = 0
 		_rate_t0_msec = now
 	elif packets_per_sec == 0.0 and win_ms >= 250:
-		packets_per_sec = _rate_count * 1000.0 / float(win_ms)  # provisional, first second only
+		packets_per_sec = _rate_count * 1000.0 / float(win_ms)  # first second only
 
 	if best_seq < 0:
 		return false
 	if has_pose and not seq_newer(best_seq, seq) \
 			and _seq_behind(best_seq, seq) < RESTART_BACKJUMP \
 			and now - _last_accept_msec < RESYNC_AFTER_MSEC:
-		return false  # stale / duplicate
+		return false  # stale or duplicate
 	_last_accept_msec = now
 	_apply(best)
 	return true
@@ -144,7 +142,7 @@ static func world_to_godot_position(px: float, py: float, pz: float) -> Vector3:
 	return Vector3(-py, pz, -px)
 
 
-## Same proper rotation applied to the quaternion's vector part.
-## Input wxyz (body FLU -> world); output Godot Quaternion(x, y, z, w).
+## Same axis swap on the quaternion's vector part. wxyz body FLU -> world in,
+## Godot Quaternion(x, y, z, w) out.
 static func world_to_godot_quat(qw: float, qx: float, qy: float, qz: float) -> Quaternion:
 	return Quaternion(-qy, qz, -qx, qw).normalized()

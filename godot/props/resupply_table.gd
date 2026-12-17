@@ -1,49 +1,23 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 Task 5 (Restore) RESUPPLY TABLE: a 1/2 in schedule-40 PVC table with a
-## 24 x 24 in white top, four pick-up items on it (two black round jars, two black square
-## boxes, each with a printed lid) and two grey Netany baskets hung from the top rails.
-## It stands on the pool floor at the centre of the floating octagon (another prop).
+## RoboSub 2026 Task 5, Restore: the resupply table.
 ##
-## Origin: on the pool floor, under the centre of the table top. Godot +Y up.
-## Front (+Z) is the Search & Rescue side: the helmet_cross basket hangs on the +Z top
-## rail, the Survey & Repair (warning) basket on the -Z rail. The skids run along Z,
-## the top rails along X. This matches the official CAD: the SolidWorks top view (front
-## at the bottom of the sheet) has the red-cross basket at the bottom.
+## 1/2" sch40 PVC table with a 24x24 in white top, four items on it (two black jars, two
+## black boxes, printed lids) and two grey baskets hung off the top rails. It stands on
+## the floor in the middle of the octagon.
 ##
-## Variants (item placement on the top; the handbook does not fix it):
-##   ""      (default) item layout of the official CAD, Task05_Restore.pdf sheet 1 top view
-##           and Task05_Restore02.png.
-##   "photo" layout of RoboNation's photo of the real items (Task05_actual_01/03.png). The
-##           photo shows only the loose top, so its orientation on the frame is assumed
-##           (photo up = -Z, the warning-basket side).
+## Origin is on the floor under the centre of the top. Front (+Z) is the Search & Rescue
+## side: the helmet_cross basket hangs on the +Z rail, the warning basket on -Z. Skids
+## run along Z, top rails along X. Same as the official CAD.
 ##
-## Sources (scratchpad/box/files/ and the 2026 handbook, section 3.2.6):
-## - Task05_Restore.pdf sheet 1 (inches): BOM 1/2" sch-40 pipe 4 x 10.00 (skid ends),
-##   8 x 21.50 (skid middles, upper and middle cross bars, top rails), 8 x 12.00 (leg
-##   segments), 4 x 2.50 (leg stubs to the top tees), 16 x 1/2" tees. Top 24.00 x 24.00
-##   with 2.50 x 2.50 corner chamfers, 2.00 thick in the side view.
-##   With a 1/2" tee's centre-to-socket-bottom of ~0.5 in, a 21.50 pipe gives 22.5 in
-##   between tee centres (leg spacing; the drawing measures 22.5-22.6), a 12.00 pipe 13 in,
-##   a 2.50 stub 3.5 in (stub end + top-tee socket). Skids: 2 x (10 + 0.5) + 22.5 = 43.5 in
-##   long (drawing measures 43.4-43.6). Heights from the tees, skids resting on their tees:
-##   skid 0.55, middle tee 13.55, upper tee 26.55, top rail 30.05 in (centres).
-##   The top sits on the upper cross bars (which run along Z) and the top rails run over
-##   its two other edges.
-## - Item positions/rotations: measured off the CAD top views (22.5 in tee spacing =
-##   scale). Round jars carry nut_bolt and pill, square boxes plug and bandage (CAD and
-##   all three photos agree). The real items are matte black all over (photos), not
-##   clear as the product listings show.
-## - Items, handbook p.53: Loretoy 4 oz jar 2.76 in dia x 1.97 in tall; Satinior bead box
-##   3.3 x 3.3 x 1.2 in.
-## - Prints (Official images/*.svg page sizes): round lid prints 63.5 mm (2.5 in) dia,
-##   square lid prints 76.95 mm (3.03 in), basket-bottom prints 228.6 x 152.4 mm (9 x 6 in).
-## - Basket: Netany plastic storage basket (model NX8-8HSL), grey, 10.6 x 7.2 x 3.2 in
-##   (basket.jpg, the Amazon listing image RoboNation put in Box). The bottom size
-##   (9.6 x 6.4 in) is estimated from the taper in that image; it has to hold the 9 x 6 in
-##   print. It hangs centred on the outside of each top rail (CAD), rim level with the
-##   rail top; the drawings don't show the fastening (zip ties assumed).
-## - The top is white corrugated plastic in the photos; the drawing says 2.00 in thick, so
-##   it's built as a 2 in slab (its edge is white).
+## Variants (item layout, the handbook doesn't fix it):
+##   ""      (default) the CAD layout
+##   "photo" the layout in RoboNation's photo of the real items. The photo only shows the
+##           top, so photo up = -Z is a guess.
+##
+## Sizes are from RoboNation's Task05_Restore.pdf and the 2026 handbook (3.2.6). Item
+## positions are measured off the CAD top view. The items are matte black like in the
+## photos, not clear like the product listings. The basket is a Netany NX8-8HSL; its
+## bottom size is estimated from the listing image.
 
 const S := 11.25 * IN          # half the 22.5 in leg spacing (tee centre to centre)
 const TEE_OD := 1.10 * IN      # socket OD of a 1/2" sch-40 tee
@@ -71,7 +45,7 @@ const BASKET_BOT := Vector2(9.6 * IN, 6.4 * IN)
 const BASKET_H := 3.2 * IN
 const BASKET_WALL := 0.08 * IN
 const BASKET_RIM := 0.3 * IN
-# Inner rim edge 0.15 in clear of the rail's outer surface, so the basket clears the top.
+# Rim 0.15 in clear of the rail so the basket clears the top.
 const BASKET_Z := S + 0.42 * IN + 0.15 * IN + 0.5 * 7.2 * IN
 const BASKET_Y := Y_RAIL + 0.42 * IN - BASKET_H
 
@@ -163,7 +137,7 @@ func _build_top() -> void:
 	mi.mesh = _prism(pts, Y_TOP_BOTTOM, Y_TOP)
 	mi.material_override = mat(TOP_WHITE, 0.6)
 	$Frame.add_child(mi)
-	# Re-register the table label so the top's mesh carries its id too.
+	# So the top's mesh carries the table label id too.
 	mi.set_meta("wauv_label_id", _labels[_labels.size() - 1].id)
 
 
@@ -220,7 +194,7 @@ func _build_item(sym: String, pos: Vector3, yaw_deg: float, print_yaw_deg: float
 	var art := ART + sym + ".png"
 	var size: Vector3
 	if sym in ROUND:
-		# Screw-lid jar: body a hair narrower than the lid, lid about 0.75 in tall.
+		# Screw-lid jar, lid about 0.75 in tall.
 		_cyl(JAR_D * 0.5 - 0.03 * IN, JAR_H - 0.75 * IN, Vector3(0, (JAR_H - 0.75 * IN) * 0.5, 0), black, item)
 		_cyl(JAR_D * 0.5, 0.75 * IN, Vector3(0, JAR_H - 0.375 * IN, 0), black_lid, item)
 		var disc := MeshInstance3D.new()
@@ -232,7 +206,7 @@ func _build_item(sym: String, pos: Vector3, yaw_deg: float, print_yaw_deg: float
 		item.add_child(disc)
 		size = Vector3(JAR_D, JAR_H, JAR_D)
 	else:
-		# Hinged box: base and a lid that overhangs it slightly (photos).
+		# Hinged box, lid overhangs the base a little.
 		add_box(Vector3(BOX_W - 0.06 * IN, BOX_H - 0.4 * IN, BOX_W - 0.06 * IN),
 			Vector3(0, (BOX_H - 0.4 * IN) * 0.5, 0), black, item)
 		add_box(Vector3(BOX_W, 0.4 * IN, BOX_W), Vector3(0, BOX_H - 0.2 * IN, 0), black_lid, item)
@@ -259,8 +233,7 @@ func _cyl(r: float, h: float, center: Vector3, m: Material, parent: Node3D) -> M
 	return _add(cm, m, Transform3D(Basis.IDENTITY, center), parent, "")
 
 
-## Flat disc facing +Y; the texture's square maps onto the disc's bounding square, image
-## top toward -Z (same as PlaneMesh), so a round print with a transparent surround fits.
+## Flat disc facing +Y. The texture maps onto its bounding square, image top toward -Z.
 func _disc(r: float, seg: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -279,8 +252,8 @@ func _disc(r: float, seg: int) -> ArrayMesh:
 
 # --- baskets -------------------------------------------------------------------------
 
-## A Netany basket with its bottom centre at `pos`, long side along X, open top, the
-## 9 x 6 in print on the inside of the bottom (image top toward -Z, as in the CAD top view).
+## Basket with its bottom centre at `pos`, long side along X, the 9x6 in print inside
+## on the bottom (image top toward -Z).
 func _build_basket(cls: String, art: String, pos: Vector3) -> void:
 	var b := Node3D.new()
 	b.name = "Basket_" + cls.trim_prefix("basket-")
@@ -307,7 +280,7 @@ func _build_basket(cls: String, art: String, pos: Vector3) -> void:
 	walls.mesh = st.commit()
 	walls.material_override = grey
 	b.add_child(walls)
-	# Bottom panel and rolled rim (a flat lip around the top).
+	# Bottom panel and rim.
 	add_box(Vector3(BASKET_BOT.x, 0.1 * IN, BASKET_BOT.y), Vector3(0, 0.05 * IN, 0), grey, b, "Bottom")
 	var r := BASKET_RIM
 	var rt := 0.12 * IN
@@ -328,8 +301,7 @@ func _build_basket(cls: String, art: String, pos: Vector3) -> void:
 		Vector3(BASKET_TOP.x + r, h, BASKET_TOP.y + r)), b)
 
 
-## cols x rows square-ish holes (in the wall's u, v in [0, 1]) over the band where the real
-## basket is perforated, skipping any that touch `keep_out`.
+## cols x rows holes in wall (u, v) over the perforated band, skipping any that touch `keep_out`.
 func _hole_grid(cols: int, rows: int, keep_out: Rect2) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	var u0 := 0.05
@@ -347,9 +319,8 @@ func _hole_grid(cols: int, rows: int, keep_out: Rect2) -> Array[Rect2]:
 	return out
 
 
-## A planar trapezoid wall (bottom edge b0-b1, top edge t0-t1) with rectangular holes in
-## (u along the edges, v up) coordinates, both faces, BASKET_WALL thick. Splits the wall
-## into a grid at the hole edges and emits every cell that isn't a hole.
+## Trapezoid wall (bottom b0-b1, top t0-t1), BASKET_WALL thick, with rectangular holes in
+## (u along the edges, v up). Cut into a grid at the hole edges, every non-hole cell emitted.
 func _perf_wall(st: SurfaceTool, b0: Vector3, b1: Vector3, t0: Vector3, t1: Vector3,
 		holes: Array[Rect2]) -> void:
 	var us := [0.0, 1.0]

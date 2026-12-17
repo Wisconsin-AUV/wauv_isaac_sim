@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Fly the sim through ArduSub SITL and check that every axis moves the right way.
 
-Needs server.py and SITL running (./sim.sh, or by hand), and server.py sending pose v0 to
-this script's --pose-port as one of its --pose-addr. Talks MAVLink on the second MAVProxy
-output (udp 14551) so QGroundControl can keep 14550.
+Needs server.py and SITL running, with server.py sending pose v0 to --pose-port. Talks
+MAVLink on udp 14551 so QGroundControl keeps 14550.
 
     ./sim.sh --no-godot --pose-addr 127.0.0.1:9199 &
     .venv/bin/python tools/sitl_check.py
 
-Steps: arm in MANUAL, dive to ~1 m, ALT_HOLD for 10 s, then forward, lateral right, yaw
-right and up, each with MANUAL_CONTROL like a joystick in QGroundControl. Exit code 0 if all pass.
+Arms in MANUAL, dives to ~1 m, holds ALT_HOLD for 10 s, then checks forward, lateral right,
+yaw right and up with MANUAL_CONTROL. Exits 0 if all pass.
 """
 import argparse
 import math

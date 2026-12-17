@@ -4,21 +4,12 @@
     .venv/bin/python assets/convert_sub.py                 # write the glb
     .venv/bin/python assets/convert_sub.py --estimate-com  # also print the CoM estimate
 
-What it does:
-- reads every visible mesh in sub.usd (instance proxies included) with its world
-  transform and colour (OmniPBR diffuse_color_constant, UsdPreviewSurface diffuseColor,
-  or displayColor; GeomSubsets give per-face colours);
-- drops fasteners and tiny parts (screws, nuts, inserts, standoffs, SMD parts) and
-  hidden duplicates; keeps what shows through the clear acrylic tube;
-- welds and decimates each part (fast-simplification), harder for big CAD
-  tessellations and for the parts inside the tube;
-- moves it into the body frame (origin at COM_IN_CAD from build_sub.py, FLU) and then
-  into Godot axes (forward -Z, left -X, up +Y), so the glb's origin is the CoM;
-- merges parts by colour (one mesh per colour) and writes the acrylic tube and front
-  end cap as material "acrylic" (alpha blend) for sub.gd to replace.
+Reads every visible mesh with its colour, drops fasteners and tiny parts, decimates each
+part (harder inside the tube), moves it to Godot axes about the CoM (COM_IN_CAD from
+build_sub.py), merges by colour, and writes the tube and front end cap as material
+"acrylic" for sub.gd to replace.
 
-CAD frame (found from the ZED X Mini and the enclosure): Z up, metres, forward = -Y
-(the ZED's front plate faces -Y through the flat acrylic end cap), left = +X.
+CAD frame: Z up, metres, forward -Y, left +X.
 """
 import argparse
 import ast
@@ -57,7 +48,7 @@ SILHOUETTE = re.compile(r"NOZZLE|PROPELLER|NOSE_CONE|_Tube")
 
 
 def build_sub_constant(name):
-    """A constant from build_sub.py (single source of truth for COM_IN_CAD)."""
+    """A constant from build_sub.py, which owns COM_IN_CAD."""
     tree = ast.parse(open(os.path.join(HERE, "build_sub.py")).read())
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
@@ -160,9 +151,8 @@ def classify(part):
 
 
 def target_tris(part, k):
-    """Triangles to keep. CAD tessellation already puts triangles where the curvature
-    is, so the target follows the original count, compressed (n^0.6) so that the huge
-    tessellations (threads, knurls, fillets) lose the most."""
+    """Triangles to keep: the original count compressed as n^0.6, so huge tessellations
+    (threads, knurls) lose the most."""
     n = part["tris"]
     f = 1.0
     if ACRYLIC.search(part["path"] + "/"):
@@ -188,9 +178,8 @@ def cluster(v, f, grid):
 
 
 def decimate(verts, faces, target):
-    """Weld, cluster on a 0.5 mm grid, then quadric decimation down to target.
-    The clustering matters: fast-simplification stalls on raw CAD tessellations (long
-    fan slivers fail its flip test), e.g. a T200 propeller stops at 9.9k of 17k tris."""
+    """Weld, cluster on a 0.5 mm grid, then quadric decimation down to target. Without the
+    clustering fast-simplification stalls on CAD slivers (a T200 prop stops at 9.9k of 17k)."""
     m = trimesh.Trimesh(verts, faces, process=True)   # welds duplicate CAD vertices
     m.remove_unreferenced_vertices()
     v, f = m.vertices, m.faces
@@ -206,8 +195,7 @@ def decimate(verts, faces, target):
 
 
 def smooth_normals(v, f, angle_deg):
-    """Per-corner normals averaged over adjacent faces within angle_deg (auto smooth),
-    then vertices split where the normals differ. Returns v, f, n."""
+    """Auto-smooth normals within angle_deg, splitting vertices where they differ. Returns v, f, n."""
     fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])   # area weighted
     area = np.linalg.norm(fn, axis=1)
     keep = area > 1e-14
@@ -240,9 +228,8 @@ def quantize(rgb):
 
 
 def estimate_com(parts):
-    """Uniform-density volume centroid of every visible solid (fasteners included,
-    the visible duplicate flange excluded). Each part's signed volume is integrated
-    about its own bbox centre, so a few non-watertight parts barely move it."""
+    """Uniform-density centroid of every visible solid. Each part's volume is integrated
+    about its own bbox centre so non-watertight parts barely move it."""
     vol_sum, mom = 0.0, np.zeros(3)
     open_vol = 0.0
     for p in parts:

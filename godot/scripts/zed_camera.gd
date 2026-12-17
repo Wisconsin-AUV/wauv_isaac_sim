@@ -1,27 +1,28 @@
 extends Node
 ## ZED X Mini camera model on top of the eye SubViewports from sub.gd.
 ##
-## Each eye renders linear HDR (high) into its raw SubViewport, then a sensor pass
-## (shaders/zed_sensor.gdshader) makes the 8-bit image the SDK would hand to
-## perception: auto exposure, white balance, vignetting, noise, motion smear. The
-## processed images are `left_image` / `right_image`; read those, not the raw eyes.
+## Each eye renders into a raw SubViewport, then shaders/zed_sensor.gdshader makes the
+## 8-bit image the SDK would give perception (auto exposure, white balance, vignetting,
+## noise, motion smear). Read `left_image` / `right_image`, not the raw eyes.
 ##
-## The eyes are ideal pinholes with the FOV of the rectified underwater image. The
-## camera sits behind a flat port, and refraction at the port narrows the 2.2 mm
-## lens from about 105 deg across in air to 72.0 x 44.5 deg in water once the SDK
-## rectifies it (water pinhole f = 1321.4 px at 1920x1080, 880.9 px at 1280x720;
-## see tools/zed_reference.py). No lens distortion: the stream contract says rectified.
+## The eyes are ideal pinholes with the FOV of the rectified underwater image, read from
+## krill's camera.json (config/zed_camera.json, made by tools/zed_reference.py from krill's
+## own correction), so krill and the sim change together when the camera is recalibrated.
+## The flat port narrows the lens from ~105 deg in air to about 71.7 x 44.2 deg in water.
+## No distortion, it's rectified. The baseline comes from the same file (main.gd sets it).
 ##
-## User args: --zed-vfov=DEG (vertical FOV override), --zed-debug (prints exposure).
+## User args: --zed-camera=PATH (another camera.json), --zed-vfov=DEG (vertical FOV
+## override), --zed-debug (prints exposure).
 
 const SensorShader := preload("res://shaders/zed_sensor.gdshader")
 const MeterShader := preload("res://shaders/zed_meter.gdshader")
 
-## Vertical FOV of the rectified underwater image, from the factory calibration of
-## SN59343135 and a flat port in water.
-const WATER_VFOV_DEG := 44.47
+## krill's camera.json, relative to the project folder.
+const PROFILE_PATH := "../config/zed_camera.json"
+## Used when there's no camera.json (an exported build): krill's factory + Snell profile.
+const FALLBACK_PROFILE := {"vfov_deg": 44.22, "baseline_m": 0.04988, "source": "built-in"}
 
-@export var vfov_deg := WATER_VFOV_DEG
+@export var vfov_deg: float = FALLBACK_PROFILE.vfov_deg
 @export var ae_target := 0.24
 @export var ae_time_constant := 0.25       ## seconds
 @export var exposure_ref_ms := 4.0         ## exposure that needs no gain
@@ -30,8 +31,7 @@ const WATER_VFOV_DEG := 44.47
 @export var awb_strength := 0.0            ## the real camera keeps the water cast
 @export var wb_gains := Vector3(1.0, 1.0, 0.93)
 @export var vignette_power := 2.0
-## Pixel noise of real SDK frames is under 1/255 after the camera's denoising; these
-## give about that at gain 1.
+## Real SDK frames have under 1/255 of noise after denoising, these give about that at gain 1.
 @export var shot_noise := 0.006
 @export var read_noise := 0.002
 ## Gain used when there is no auto exposure (low quality).
@@ -56,6 +56,9 @@ func _init(sub: Node, env: Node) -> void:
 	_sub = sub
 	name = "ZedCamera"
 	_high = env.high_quality
+	var profile := read_profile()
+	vfov_deg = profile.vfov_deg
+	print("[zed] %s: vfov %.2f deg, baseline %.2f mm" % [profile.source, vfov_deg, profile.baseline_m * 1000.0])
 	var override := float(env.user_arg("zed-vfov", "0"))
 	if override > 0.0:
 		vfov_deg = override
@@ -88,12 +91,35 @@ func _ready() -> void:
 		rect.size = Vector2(1, 1)
 		rect.material = _meter_mat
 		_meter.add_child(rect)
-		# Nested under the left output so it is drawn after the raw eye and before
-		# the sensor pass reads it.
+		# Under the left output so it draws between the raw eye and the sensor pass.
 		left_image.add_child(_meter)
 		for m in _sensor_mats:
 			m.set_shader_parameter("meter", _meter.get_texture())
 	_prev_basis = _sub.left_camera.global_transform.basis
+
+
+## Vertical FOV and baseline of the rectified water pinhole in krill's camera.json.
+## The principal point is taken as centred: the frame stream only carries centred pinholes,
+## and krill's sits 7 px left of centre at 1920x1080.
+static func read_profile() -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://").path_join(PROFILE_PATH).simplify_path()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--zed-camera="):
+			path = arg.get_slice("=", 1)
+	if not FileAccess.file_exists(path):
+		push_warning("[zed] no camera.json at %s, using the built-in profile" % path)
+		return FALLBACK_PROFILE
+	var cam = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (cam is Dictionary and cam.has("left") and cam.has("height") and cam.has("baseline_m")):
+		push_warning("[zed] %s isn't a krill camera.json, using the built-in profile" % path)
+		return FALLBACK_PROFILE
+	var fy: float = cam.left.fy
+	var h: float = cam.height
+	return {
+		"vfov_deg": rad_to_deg(2.0 * atan(h * 0.5 / fy)),
+		"baseline_m": float(cam.baseline_m),
+		"source": path.get_file(),
+	}
 
 
 ## Horizontal and vertical focal length in pixels of an output image.
@@ -121,8 +147,8 @@ func _make_output(node_name: String, raw: SubViewport) -> SubViewport:
 	rect.material = mat
 	out.add_child(rect)
 	add_child(out)
-	# A SubViewport is drawn before the viewport it sits in, so moving the raw eye
-	# under its output makes the sensor pass see this frame's render, not the last.
+	# A SubViewport draws before its parent, so nesting the raw eye under its output
+	# makes the sensor pass see this frame instead of the last one.
 	raw.reparent(out)
 	return out
 
@@ -132,8 +158,8 @@ func _process(delta: float) -> void:
 	var cam: Camera3D = _sub.left_camera
 	var b := cam.global_transform.basis.orthonormalized()
 	if delta > 0.0:
-		# Angular velocity in the camera frame. Poses arrive at 30 Hz and frames may
-		# come faster, so smooth it to avoid smear flicking on and off.
+		# Angular velocity in the camera frame, smoothed since poses come at 30 Hz and
+		# frames can come faster, which makes the smear flicker.
 		var dq := Quaternion(_prev_basis.orthonormalized()).inverse() * Quaternion(b)
 		var w := dq.get_axis() * dq.get_angle() / delta if dq.get_angle() > 1e-6 else Vector3.ZERO
 		_omega = _omega.lerp(w, 1.0 - exp(-delta / 0.05))
@@ -141,8 +167,7 @@ func _process(delta: float) -> void:
 
 	var size := Vector2(left_image.size)
 	var f := focal_px()
-	# Yaw moves the image sideways, pitch up and down; the direction of the smear
-	# doesn't matter since it is centred on the pixel.
+	# Yaw smears sideways, pitch up and down. Sign doesn't matter, the smear is centred.
 	var smear := Vector2(_omega.y * f / size.x, _omega.x * f / size.y) * 0.001
 	var tan_half := Vector2(size.x * 0.5 / f, size.y * 0.5 / f)
 	for m in _sensor_mats:

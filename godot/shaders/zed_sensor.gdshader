@@ -1,7 +1,5 @@
-// ZED X Mini image pipeline applied to a rendered (rectified, distortion-free) eye.
-// In order: motion smear during the exposure, auto exposure split into exposure time
-// and analog gain, white balance, lens/port vignetting, sensor noise, then the
-// camera's sRGB-like tone curve. The 8-bit output viewport does the quantisation.
+// ZED X Mini image pipeline on a rendered eye: motion smear, auto exposure (time, then
+// gain), white balance, vignetting, noise, sRGB curve. The 8-bit viewport quantises.
 shader_type canvas_item;
 render_mode blend_disabled;
 
@@ -20,14 +18,13 @@ uniform vec2 smear_uv_per_ms = vec2(0.0);
 uniform int smear_taps = 8;
 uniform vec3 wb_gains = vec3(1.0);
 uniform float awb_strength = 0.0;     // 0 fixed white balance, 1 full grey world
-// cos^k falloff with the angle off the optical axis (in water, so it is mild).
+// cos^k falloff off axis.
 uniform float vignette_power = 2.0;
 uniform vec2 tan_half_fov = vec2(0.73, 0.41);
-// Noise in linear output units at analog gain 1. Shot noise grows with
-// sqrt(signal * gain), read noise with the gain.
+// Noise at gain 1, linear. Shot noise grows with sqrt(signal * gain), read noise with gain.
 uniform float shot_noise = 0.006;
 uniform float read_noise = 0.002;
-// The SDK image is soft: demosaicing, denoising and H.264. Blur radius in pixels.
+// SDK images are soft (demosaic, denoise, H.264). Blur radius in pixels.
 uniform float softness = 0.5;
 uniform float frame = 0.0;
 
@@ -68,7 +65,7 @@ void fragment() {
 		mean = exp(texelFetch(meter, ivec2(0), 0).rgb);
 		total = ae_target / max(dot(mean, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 	}
-	// Longer exposure first, then analog gain once the exposure time runs out.
+	// Exposure time first, then gain.
 	float t_ms = clamp(total * exposure_ref_ms, exposure_min_ms, exposure_max_ms);
 	float gain = clamp(total * exposure_ref_ms / t_ms, 1.0, gain_max);
 	total = gain * t_ms / exposure_ref_ms;

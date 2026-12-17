@@ -3,5 +3,7 @@ numpy
 mujoco          # --backend mujoco (contacts); server.py runs without it on --backend simple
 pymavlink       # tools/sitl_check.py
 pytest          # tests/
-mcap            # tools/zed_reference.py (reads SVO2)
-opencv-python-headless  # tools/zed_reference.py
+mcap            # tools/zed_sdk (matches SDK frames to the SVO2's)
+# krill's stereo depth (krill_worker.depth), from the pinned submodule so krill and the sim
+# run the same matcher. It brings opencv-contrib-python-headless, so no other opencv here.
+./extern/krill-monorepo/worker

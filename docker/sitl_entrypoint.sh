@@ -6,14 +6,11 @@
 #   SITL_PARAMS   comma-separated param files, applied in order   (default: 6DOF frame + config/wauv_sitl.parm)
 #   SITL_EXTRA_PARAMS  appended to SITL_PARAMS, e.g. /config/wauv_sitl_standalone.parm
 #   SITL_SPEEDUP  ArduSub --speedup                               (default 1)
-#   SITL_HOME     lat,lon,alt,heading. Altitude MUST stay 0: ArduSub's simulated baro turns
-#                 altitude into water depth against sea-level pressure, so SITL's default
-#                 home (CMAC, 584 m) reads as 584 m above the surface and depth hold breaks.
-#                 The default is the start location ArduSub's own autotest uses.
+#   SITL_HOME     lat,lon,alt,heading. Altitude MUST be 0, the simulated baro reads it as
+#                 depth (default is ArduSub autotest's start location)
 #   SITL_WIPE=1   start from the param files only, ignoring eeprom.bin from a previous run
 #
-# Ports, all inside the container: tcp/5760 is MAVProxy's master link; tcp/5762 and tcp/5763
-# are free SITL serial ports (MAVROS: fcu_url tcp://<container>:5762).
+# tcp/5760 is MAVProxy's master link, tcp/5762 and 5763 are free (MAVROS: tcp://<container>:5762).
 set -euo pipefail
 
 PHYSICS_HOST=${PHYSICS_HOST:-host.docker.internal}
@@ -43,20 +40,18 @@ ardusub --model "JSON:$PHYSICS_IP" --speedup "$SITL_SPEEDUP" --defaults "$SITL_P
         --home "$SITL_HOME" --sim-address "$PHYSICS_IP" -I0 "${WIPE[@]}" &
 SITL_PID=$!
 
-# Both run in the background so a TERM from `docker stop` is handled at once: bash holds
-# traps until a foreground child exits.
+# Both in the background, since bash holds traps until a foreground child exits.
 for _ in $(seq 1 100); do
     ss -ltn | grep -q ':5760 ' && break
     sleep 0.1
 done
-# MAVProxy only fans the link out; for a console use
+# MAVProxy only fans the link out. For a console:
 #   docker compose exec sitl mavproxy.py --master tcp:127.0.0.1:5763
 mavproxy.py --master tcp:127.0.0.1:5760 --out "udp:$GCS_IP:14550" --out "udp:$GCS_IP:14551" \
             --state-basedir /tmp --non-interactive &
 MAV_PID=$!
 
-# MAVProxy can take longer than docker's stop timeout to quit on TERM and holds nothing
-# worth saving here, so it gets KILL
+# MAVProxy can outlast docker's stop timeout on TERM and has nothing to save, so KILL
 stop() { kill -TERM $SITL_PID 2>/dev/null; kill -KILL $MAV_PID 2>/dev/null; }
 trap stop INT TERM
 wait -n $SITL_PID $MAV_PID || true

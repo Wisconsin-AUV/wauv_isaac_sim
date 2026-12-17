@@ -3,3 +3,6 @@ docker/ov-data/
 .sitl/
 __pycache__/
 .pytest_cache/
+.cache/
+zed_sdk_out*
+.idea/

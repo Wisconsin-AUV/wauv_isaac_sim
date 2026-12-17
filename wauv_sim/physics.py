@@ -13,17 +13,15 @@ CURRENT_WORLD = np.array([0.0, 0.0, 0.0]) # water current, world frame [m/s]
 SURFACE_Z = 0.0
 HULL_BOX = np.array([0.457, 0.575, 0.254])
 
-# Heave damping from making waves while the hull pierces the surface [N s/m], applied with
-# weight 4 s (1 - s) so it vanishes fully submerged or fully out. Without it the waterline
-# is a stiff, almost undamped spring (buoyancy and thrust both change over a few cm) and the
-# sub bobs at the surface instead of settling. Tuned by eye, not measured.
+# Heave damping from wave-making while the hull pierces the surface [N s/m], weighted by
+# 4 s (1 - s) so it's zero fully in or out. Without it the sub bobs at the surface instead
+# of settling. Tuned by eye.
 SURF_HEAVE_DAMP = 250.0
 
-# Fraction of the potential-flow added-mass Coriolis/centripetal terms (C_A) to apply. At 1.0
-# the Munk moment, with Z added mass 2.6x the X one, out-pitches the 2 cm metacentric height
-# above about 1 m/s and the uncontrolled hull tumbles nose-down; the real open-frame sub does
-# not do that in MANUAL. Potential flow overstates it for a bluff frame, so it is scaled down
-# until someone measures it. 0.1 gives ~15 deg of pitch at full forward with no stabilization.
+# Fraction of the added-mass Coriolis terms (C_A) to apply. At 1.0 the Munk moment beats the
+# 2 cm metacentric height above ~1 m/s and the hull tumbles nose-down, which the real sub
+# doesn't do. Potential flow overstates it for an open frame. 0.1 gives ~15 deg of pitch at
+# full forward in MANUAL. Not measured.
 ADDED_MASS_COUPLING = 0.1
 
 # thruster positions from the CoM [m], FLU (x fwd, y left, z up), ArduSub motor order
@@ -39,11 +37,9 @@ THR_POS = np.array([
     [-0.120,  0.218, 0.085],  # 8 back left, vertical
 ])
 
-# Thrust direction for PWM > 1500. This must match the frame ArduSub mixes for, not the
-# hardware: it is the (forward, lateral, throttle) factor table of FRAME_CONFIG 2
-# (VECTORED_6DOF, AP_Motors6DOF.cpp) rewritten in FLU. ArduSub's lateral is +right and its
-# throttle factor is -1 on the verticals, so a positive output pushes the hull DOWN. On the
-# real sub, prop handedness and MOT_n_DIRECTION make the hardware agree with this table.
+# Thrust direction for PWM > 1500. Matches ArduSub's mixer, not the hardware: the factor table
+# of FRAME_CONFIG 2 (VECTORED_6DOF, AP_Motors6DOF.cpp) in FLU. Positive output on the verticals
+# pushes the hull DOWN. On the real sub, prop handedness and MOT_n_DIRECTION make it match.
 THR_DIR = np.array([
     [-1, -1,  0],  # 1 front right
     [-1,  1,  0],  # 2 front left
@@ -60,8 +56,8 @@ THR_DIR /= np.linalg.norm(THR_DIR, axis=1, keepdims=True)
 # T200 thrust [N] vs command V in [-1, 1] (von Benzon et al. 2022)
 THR_POLY = [-140.3, 0, 389.9, 0, -404.1, 0, 176.0, 0, 8.9, 0]
 ESC_DEADBAND = 25.0  # [us] either side of 1500 where the Basic ESC (and ArduSub SITL) outputs nothing
-# A thruster loses thrust as its duct breaks the surface; it goes from full to none over this
-# depth band, centred on the thruster. About one T200 duct diameter.
+# Thrust fades from full to none over this depth band as the duct breaks the surface,
+# about one T200 duct diameter.
 VENT_BAND = 0.1  # [m]
 
 
@@ -97,12 +93,10 @@ def submerged(R_wb, z):
 def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr, z):
     """Fossen model as an equivalent wrench on a rigid body of MASS / INERTIA, body FLU.
 
-    The caller integrates that rigid body (PhysX in Isaac, server.py's integrator or MuJoCo
-    here) with gravity off, and the integrator already adds the rigid-body Coriolis terms
+    The integrator (PhysX, SimpleBody or MuJoCo) runs with gravity off and already adds
     w x (M v) and w x (I w). Fossen wants (M_RB + M_A) nu_dot = tau - C_RB nu, so every
-    non-inertial term, gravity and buoyancy included, is divided by M_RB + M_A, and the
-    integrator's own C_RB nu is swapped for the scaled one. Added mass and drag only count
-    the submerged fraction of the hull."""
+    external term is scaled by M_RB / (M_RB + M_A) and the integrator's C_RB nu is swapped
+    for the scaled one. Added mass and drag scale with the submerged fraction."""
 
     s = submerged(R_wb, z)
     vr = v_b - current_b
@@ -116,8 +110,7 @@ def fossen_wrench(R_wb, v_b, w_b, current_b, tau_thr, z):
     f_buoy = R_wb.T @ np.array([0.0, 0.0, s * BUOYANCY])
     restoring = np.concatenate([f_weight + f_buoy, np.cross(COB, f_buoy)])
 
-    # -C_A(nu_r) nu_r for diagonal added mass (Fossen 2011, eq. 6.43). The yaw part is the Munk
-    # moment, which turns a hull that is moving sideways and forward at once.
+    # -C_A(nu_r) nu_r for diagonal added mass (Fossen 2011, eq. 6.43). Includes the Munk moment.
     added = s * ADDED_MASS
     p_lin, p_ang = added[:3] * vr, added[3:] * w_b
     coriolis_a = -ADDED_MASS_COUPLING * np.concatenate(

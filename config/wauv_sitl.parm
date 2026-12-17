@@ -25,13 +25,12 @@ SIM_BARO_RND,0.003
 
 # frame: BlueROV2 Heavy = VECTORED_6DOF. wauv_sim/physics.py THR_DIR mirrors this mixer.
 FRAME_CONFIG,2
-# ArduSub disarms 3 s after the last MANUAL_CONTROL/RC input by default. GUIDED runs from
-# MAVROS and arming from MAVProxy send neither, so only warn.
+# ArduSub disarms 3 s after the last MANUAL_CONTROL/RC input. GUIDED from MAVROS sends
+# neither, so only warn.
 FS_PILOT_INPUT,1
 
-# EKF origin without GPS: ArduSub needs one to arm cleanly and to look up the magnetic
-# declination (without it EKF yaw is off from true by the local declination, ~12 deg here).
-# Same place as SITL_HOME in docker/sitl_entrypoint.sh; keep them together.
+# EKF origin without GPS, needed to arm and for magnetic declination (~12 deg here).
+# Keep in step with SITL_HOME in docker/sitl_entrypoint.sh.
 AHRS_OPTIONS,16          # UseRecordedOriginForNonGPS
 AHRS_ORIGIN_LAT,33.810313
 AHRS_ORIGIN_LON,-118.393867

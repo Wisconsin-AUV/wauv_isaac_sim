@@ -6,9 +6,9 @@
 # Portable path (Mac or any machine, no GPU). ./sim.sh drives these for you.
 #   ArduSub SITL:               docker compose --profile portable up sitl
 #   + ROS 2 / MAVROS shell:     docker compose --profile portable run --rm ros-portable
+#   + ZED topics from Godot:    docker compose --profile portable up godot-bridge
 #
-# auto_dev is mounted from ../auto_dev; point AUTO_DEV_DIR elsewhere if your checkout lives
-# somewhere else (AUTO_DEV_DIR=~/code/auto_dev docker compose ...).
+# auto_dev is mounted from ../auto_dev, or AUTO_DEV_DIR if set.
 
 x-common: &common
   network_mode: host      # DDS, ZED stream, WebRTC, SITL UDP: no NAT
@@ -18,10 +18,9 @@ x-common: &common
       reservations:
         devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
 
-# Docker Desktop on a Mac runs containers in a Linux VM. Host networking there is a beta
-# toggle and shared memory can't cross the VM, so the portable services use the default
-# bridge: published ports reach them from macOS, and they reach macOS (server.py, QGC) at
-# host.docker.internal. The extra_hosts line makes that name work on Linux too.
+# Docker Desktop host networking is a beta toggle, so the portable services use the default
+# bridge and reach macOS (server.py, QGC) at host.docker.internal. extra_hosts makes that
+# name work on Linux too.
 x-portable: &portable
   profiles: ["portable"]
   extra_hosts: ["host.docker.internal:host-gateway"]
@@ -105,13 +104,28 @@ services:
     environment:
       - ROS_DOMAIN_ID=0
       - FCU_URL=tcp://sitl:5762  # MAVROS: ros2 run mavros mavros_node --ros-args -p fcu_url:=$$FCU_URL
-      # pose v0 from server.py: send b"WSUB" here once a second and read the replies (PROTOCOLS.md).
-      # Not a published port: Docker Desktop loses those for UDP the host sends to first.
+      # pose v0: send b"WSUB" here once a second and read the replies. Not a published port,
+      # Docker Desktop drops UDP the host sends first.
       - WAUV_POSE_SUB=host.docker.internal:9102
     volumes:
       - ${AUTO_DEV_DIR:-../auto_dev}:/workspace
       - ./config:/config:ro
       - ./ros:/sim_ws/src:ro   # wauv_sim_ros; ros/run_auto_dev.sh builds it and runs auto_dev's sim launch
+
+  godot-bridge:              # Godot's frame stream (:9200 on the host) -> /zed/zed_node/* topics
+    # Host network and IPC so Fast DDS uses shared memory; multi-MB images over UDP mostly
+    # get dropped. Other ROS containers need the same (--network host --ipc host) or exec
+    # into this one to get full rate.
+    profiles: ["portable"]
+    network_mode: host
+    ipc: host
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    build: { context: ./extern/godot-sensor-bridge, dockerfile: ros/docker/Dockerfile }
+    image: wauv-godot-bridge
+    init: true
+    environment:
+      - ROS_DOMAIN_ID=0
+    command: [ros2, launch, godot_bridge_ros, bridge.launch.py, "host:=${GODOT_HOST:-host.docker.internal}"]
 
 volumes:
   isaac-cache:

@@ -1,7 +1,5 @@
-// Pool floor and walls: the atlas region from pool.gd, an optional mosaic grout grid,
-// and underwater lighting. Sunlight is dimmed per channel along its refracted path
-// down from the surface and broken up by caustics; the diffuse light from above is
-// done here too (ambient_light_disabled) so it can fade with depth.
+// Pool floor and walls: the atlas region from pool.gd, optional mosaic grout, and
+// underwater lighting. Ambient is done here (ambient_light_disabled) so it fades with depth.
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -33,8 +31,7 @@ float tile_shade(vec2 p) {
 	return 1.0 + 0.08 * (water_hash2(floor(p / grout_cell)).x - 0.5);
 }
 
-// 1 on a grout line, 0 on a tile. Fades to the average when the cells get close to
-// a pixel in size, so the grid doesn't shimmer in the distance.
+// 1 on a grout line, 0 on a tile. Fades to the average near pixel size so it doesn't shimmer.
 float grout(vec2 p) {
 	vec2 c = p / grout_cell;
 	vec2 fw = max(fwidth(c), vec2(1e-5));

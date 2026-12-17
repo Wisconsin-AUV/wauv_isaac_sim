@@ -1,12 +1,8 @@
 extends Node3D
 ## Underwater look: lighting presets, the water volume pass, and the pool materials.
 ##
-## One water model is shared by every shader through global shader parameters
-## (declared in project.godot [shader_globals], see shaders/water.gdshaderinc):
-## absorption and haze between the camera and what it sees (water_volume), sunlight
-## dimmed and broken into caustics on its way down (pool_tile), and the surface with
-## Snell's window from below (water_surface). Godot's own fog is off, so above the
-## water nothing is fogged.
+## All the shaders share one water model through global shader parameters
+## (project.godot [shader_globals], shaders/water.gdshaderinc). Godot's fog is off.
 ##
 ## User args (after `--`):
 ##   --env=home|woollett   lighting preset (default home)
@@ -17,11 +13,8 @@ const VolumeShader := preload("res://shaders/water_volume.gdshader")
 const SurfaceShader := preload("res://shaders/water_surface.gdshader")
 const TileShader := preload("res://shaders/pool_tile.gdshader")
 
-## Presets. Colours are linear. extinction/kd are per metre (red, green, blue).
-## "home" is tuned against ZED X Mini frames from the team's indoor pool: overhead
-## lamps, so light comes from nearly straight up, caustics are faint and soft, and
-## the camera sees a white ceiling through Snell's window. "woollett" is the outdoor
-## RoboSub pool: sun at mid-afternoon height, sharp strong caustics, blue sky.
+## Colours are linear, extinction/kd are per metre (RGB). "home" is tuned against
+## real ZED frames from the indoor pool. "woollett" is the outdoor RoboSub pool.
 const PRESETS := {
 	"home": {
 		"extinction": Vector3(0.75, 0.16, 0.12),
@@ -74,7 +67,7 @@ func _init() -> void:
 		preset_name = "home"
 	preset = PRESETS[preset_name]
 	high_quality = is_high_quality()
-	# The pool is built after this node enters the tree, so the hooks are in place.
+	# The pool is built after this, so the hooks are set in time.
 	PoolScript.tile_material_hook = _tile_material
 	PoolScript.water_material_hook = _water_material
 
@@ -92,8 +85,8 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.light_energy = preset.sun_energy
-	# light_color carries the water down to 1 m (pool_tile's sun_ref_depth), so props
-	# with plain materials get a sensible underwater tint without a custom shader.
+	# light_color is the sun at 1 m depth (pool_tile's sun_ref_depth), so plain
+	# materials get an underwater tint.
 	var t1: Vector3 = _exp3(-preset.kd)
 	sun.light_color = Color(t1.x, t1.y, t1.z)
 	sun.basis = Basis.looking_at(-sun_dir_water(), Vector3.BACK)
@@ -119,8 +112,7 @@ func _ready() -> void:
 		RenderingServer.get_current_rendering_method()])
 
 
-## Environment for a camera. hdr_linear: no tonemapping, values above 1 kept, for the
-## ZED sensor pass to expose itself.
+## hdr_linear: no tonemapping, so the ZED sensor pass can do its own exposure.
 func camera_environment() -> Environment:
 	return _make_environment(true)
 
@@ -138,8 +130,7 @@ func _make_environment(linear: bool) -> Environment:
 	var sky: Vector3 = preset.sky
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(sky.x, sky.y, sky.z)
-	# Props with ordinary materials see the diffuse light at mid depth; the pool
-	# tiles do their own depth-dependent ambient in pool_tile.gdshader.
+	# Ambient at mid depth for plain materials. pool_tile does its own per depth.
 	var amb: Vector3 = preset.ambient * _exp3(-preset.kd)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(amb.x, amb.y, amb.z)
@@ -170,8 +161,7 @@ func _tile_material(region: Rect2, texture: Texture2D, tint: Color) -> Material:
 	var m := ShaderMaterial.new()
 	m.shader = TileShader
 	m.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
-	# The preset's tile colour wins over pool.gd's tint: it was picked together with
-	# the water colour to match real frames.
+	# The preset's tile colour overrides pool.gd's tint, it was tuned with the water colour.
 	m.set_shader_parameter("tint", preset.get("tile_tint", Vector3(tint.r, tint.g, tint.b)))
 	m.set_shader_parameter("has_texture", texture != null)
 	if texture != null:

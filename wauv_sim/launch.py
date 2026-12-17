@@ -4,6 +4,7 @@
     ./sim.sh --backend mujoco --scenario gate_task
     ./sim.sh --sitl local             use an ArduPilot checkout instead of Docker ($ARDUPILOT_DIR)
     ./sim.sh --mavros                 also run MAVROS in the ros-portable container (wauv-mavros)
+    ./sim.sh --ros-bridge             also publish the ZED images as ROS 2 topics (godot-bridge)
     ./sim.sh --no-godot               headless
     ./sim.sh -- --view=chase          everything after -- goes to Godot (see godot/README.md)
 
@@ -25,7 +26,7 @@ COMPOSE = ["docker", "compose", "--profile", "portable"]
 MAVROS_CONTAINER = "wauv-mavros"
 SITL_HOME = "33.810313,-118.393867,0,0"     # keep in step with docker/sitl_entrypoint.sh
 
-COLORS = {"server": "36", "sitl": "33", "godot": "35", "mavros": "32", "sim": "1"}
+COLORS = {"server": "36", "sitl": "33", "godot": "35", "mavros": "32", "bridge": "34", "sim": "1"}
 _print_lock = threading.Lock()
 
 
@@ -100,8 +101,8 @@ def find_godot():
 
 
 def local_sitl_cmd(args):
-    """ArduSub SITL from an ArduPilot checkout, without MAVProxy: MAVLink goes straight to QGC
-    on udp 14550, and tcp 5762/5763 stay open for MAVROS and a MAVProxy console, as in Docker."""
+    """ArduSub SITL from an ArduPilot checkout, no MAVProxy. QGC on udp 14550, tcp 5762/5763
+    for MAVROS and a MAVProxy console, same as Docker."""
     root = os.path.expanduser(os.environ.get("ARDUPILOT_DIR", "~/ardupilot"))
     binary = shutil.which("ardusub") or os.path.join(root, "build/sitl/bin/ardusub")
     if not os.path.exists(binary):
@@ -133,6 +134,8 @@ def main(argv=None):
                     help="EKF uses external nav (ZED odometry via MAVROS) like the real sub; needs the "
                          "sim odometry node publishing /mavros/odometry/out. Default: compass + depth only")
     ap.add_argument("--mavros", action="store_true", help="run MAVROS in the ros-portable container")
+    ap.add_argument("--ros-bridge", action="store_true",
+                    help="publish Godot's frame stream as /zed/zed_node/* topics (godot-bridge container)")
     ap.add_argument("--no-godot", action="store_true")
     ap.add_argument("--backend", choices=["simple", "mujoco"], default="mujoco")
     ap.add_argument("--scenario")
@@ -150,9 +153,9 @@ def main(argv=None):
             say("sim", "mujoco not installed, falling back to --backend simple (pip install mujoco)")
             args.backend = "simple"
 
-    # Containers get pose by subscribing (WSUB to host.docker.internal:9102), not on a pushed
-    # port: Docker Desktop drops a published UDP port that the host sends to before a
-    # process in the container is listening on it.
+    # Containers subscribe for pose (WSUB to host.docker.internal:9102) instead of getting it
+    # pushed: Docker Desktop drops a published UDP port the host sends to before anything in
+    # the container listens on it.
     pose_addrs = ["127.0.0.1:9100"] + args.pose_addr
 
     server_cmd = [sys.executable, "-u", "-m", "wauv_sim.server", "--backend", args.backend]
@@ -160,7 +163,7 @@ def main(argv=None):
         server_cmd += ["--pose-addr", a]
     if args.scenario:
         server_cmd += ["--scenario", args.scenario]
-        # Godot needs it too, or the props the sub collides with are invisible to the camera
+        # Godot needs it too, or the props the sub hits are invisible
         if not any(a.startswith("--scenario") for a in godot_args):
             godot_args = [f"--scenario={args.scenario}", *godot_args]
     if args.spawn:
@@ -182,8 +185,17 @@ def main(argv=None):
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
 
-    if args.sitl == "docker" or args.mavros:
+    if args.sitl == "docker" or args.mavros or args.ros_bridge:
         docker_ready()
+
+    if args.ros_bridge:
+        if args.build or not image_exists("wauv-godot-bridge"):
+            if not os.path.exists(os.path.join(REPO, "extern", "godot-sensor-bridge", "ros")):
+                raise SystemExit("extern/godot-sensor-bridge is empty: git submodule update --init")
+            subprocess.run(COMPOSE + ["build", "godot-bridge"], cwd=REPO)
+        # It reconnects on its own, so it can start before Godot is listening.
+        children.append(Child("bridge", COMPOSE + ["up", "--no-build", "--no-log-prefix", "godot-bridge"],
+                              stop=COMPOSE + ["stop", "-t", "5", "godot-bridge"]))
 
     if args.mavros:
         if args.build or not image_exists("wauv-ros-portable"):
@@ -192,9 +204,8 @@ def main(argv=None):
         subprocess.run(["docker", "rm", "-f", MAVROS_CONTAINER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         children.append(Child("mavros", COMPOSE + [
             "run", "--rm", "-T", "--name", MAVROS_CONTAINER, "ros-portable", "bash", "-c",
-            # SITL opens 5762 only once physics is connected, and MAVROS gives up on a refused
-            # TCP connect, so wait for it. Then the same invocation as auto_dev's gate_launch.py,
-            # which puts the topics under /mavros/.
+            # SITL opens 5762 only once physics connects and MAVROS gives up on a refused
+            # connect, so wait. Same invocation as auto_dev's gate_launch.py (topics under /mavros/).
             f"until (echo > /dev/tcp/{host}/5762) 2>/dev/null; do sleep 1; done; "
             "source /opt/ros/humble/setup.bash && exec ros2 run mavros mavros_node --ros-args "
             f"-p fcu_url:=tcp://{host}:5762 -p system_id:=255 -p tgt_system:=1 -p tgt_component:=1"],
@@ -223,7 +234,10 @@ def main(argv=None):
         if exe is None:
             say("sim", "Godot not found (set GODOT=/path/to/godot); running without the renderer")
         else:
-            godot = Child("godot", [exe, "--path", os.path.join(REPO, "godot"), "--", *godot_args])
+            # Turn off App Nap, which throttles Godot while its window is hidden. Cocoa reads
+            # this pair from argv, Godot ignores it.
+            nap = ["-NSAppSleepDisabled", "YES"] if platform.system() == "Darwin" else []
+            godot = Child("godot", [exe, *nap, "--path", os.path.join(REPO, "godot"), "--", *godot_args])
             children.append(godot)
 
     if not stopping.is_set():

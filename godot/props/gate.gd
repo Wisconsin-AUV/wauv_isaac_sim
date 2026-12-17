@@ -1,61 +1,20 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 Task 1, Begin Assessment (the gate).
+## RoboSub 2026 Task 1, the gate.
 ##
-## A floating PVC top bar with two hanging legs, each leg a 1/2" pipe inside a 3"
-## square box of corrugated plastic, 24" red + 24" black. Seen from the FRONT the
-## right leg is red on top ("Red, Right, Above") and the left leg black on top. A 2"
-## red divider hangs from the centre tee and splits the gate into halves; a 12x12 in
-## role sign hangs under the bar in each half, printed on the front only. No bottom
-## bar: the gate floats just below the surface and is moored to the floor (mooring
-## lines aren't modelled, their length depends on the scenario depth).
+## PVC top bar with two hanging legs, each in a 3" box, 24" red over 24" black on the
+## right leg (seen from the front) and the reverse on the left. A red divider splits it
+## in half, with a role sign under the bar in each half. No bottom bar, no mooring lines.
 ##
-## Origin: the centre of the top bar's axis (centre of the middle tee), so a scenario's
-## z is the depth of the top bar's axis. Front (+Z) is the side the sub approaches
-## from; the bar runs along X, legs hang along -Y. Right seen from the front is +X.
+## Origin is the centre of the top bar's axis, so a scenario's z is the bar's depth.
+## Front is +Z, the bar runs along X, legs hang along -Y.
 ##
-## Variants (which half carries which sign; the handbook says "either side"):
-##   "survey_left"  (default, also "") Survey & Repair on the left half seen from the
-##                  front (-X), Search & Rescue on the right (+X). Matches the handbook
-##                  figure (p. 45).
-##   "survey_right" swapped, as on the official drawing's front view.
+## Variants:
+##   "survey_left"  (default, also "") Survey & Repair on the left half, as in the handbook figure
+##   "survey_right" swapped, as in the official drawing
 ##
-## Sources:
-##   Handbook 2026 3.2.2 (hb.txt 1432-1510) and the figure on p. 45: 120 x 60 in
-##     nominal, 3" boxes, red/black arrangement, 2" x 24" red divider, 12x12 in vinyl
-##     signs, back view shows the signs blank.
-##   Task1_Gate2_2026.pdf (RoboNation, DKN; assembly saved 7 Jun 2026), BOM:
-##     2x 3/4" sch40 pipe 60"   -> the two top bar halves (Detail B: 1.05" pipe into the
-##                                 corner tee)
-##     2x Foam_05 48"           -> buoyancy foam on each half, 1.73" OD
-##     3x 3/4" tee              -> centre tee (run along the bar, branch down) and one
-##                                 corner tee per end (run vertical, branch to the bar)
-##     2x 1/2" tee              -> top of each leg, run front-to-back (Detail B), hung
-##                                 just below the corner tee
-##     2x 1/2" pipe 47"         -> the legs, inside the boxes
-##     2x Red 24", 2x Black 24" -> the leg boxes (3" square)
-##     1x 3/4" pipe 6"          -> stub from the centre tee down behind the divider
-##                                 (Detail A; the back view shows it over the divider)
-##     1x Divide 24"            -> divider
-##     2x 2026_StartAssessment  -> the signs; 4x 1/2" pipe 12" -> a stiffener along the
-##                                 top and bottom of each sign, behind it (Detail C)
-##   Part sizes solved from the mass properties stored in the SolidWorks parts (volume
-##     and area -> section): divider 2.00 x 24.00 x 0.16 in; foam OD 1.730 in, ID
-##     0.840 in; box wall 0.16 in; sign 12 x 12 in x 3.0 mm.
-##   Scaled from the drawing's front view (1:24, 25 px/in at 600 dpi, +-0.1 in) and
-##     Detail B / A (1:6): leg axes 61.05 in either side of centre (60" pipe plus the
-##     tees' centre-to-socket offsets); foam from 6.0 to 54.0 in out from centre; box
-##     top 4.4 in below the bar axis; 1/2" leg tee 2.4 in below; divider from 2.2 to
-##     26.2 in below; sign top 0.87 in below (touching the foam), sign centres 30.75 in
-##     either side (drawn at -30.2/+31.2, averaged); corner tee run 2.75 in tall,
-##     1.33 in hub OD.
-##   Artwork: Official images/Task1_SurveyRepair.png, Task1_SearchRescue.png (12x12 in).
-##     Icon boxes measured in the PNGs (fractions of the print, from its top-left).
-##
-## Where the drawing and the handbook disagree, the drawing (the 2026 build drawing
-## with parts list) wins: it hangs 48" boxes on 47" 1/2" legs 4.4 in below the bar, so
-## the gate is about 53.8 in (1.37 m) tall from the tee tops to the box bottoms and
-## 123.4 in (3.14 m) across the corner tees; the handbook figure (older 3/4" legs,
-## 6 in gap, leg pipe sticking out 6 in below the boxes) gives 60 x 120 in.
+## Sizes are from RoboNation's Task1_Gate2_2026.pdf and the 2026 handbook (3.2.2). They
+## disagree on the legs; the drawing wins, so the gate is 1.37 m tall and 3.14 m across
+## instead of the handbook's 60 x 120 in.
 
 const BAR_OD: float = PVC_OD["3/4"]
 const LEG_OD: float = PVC_OD["1/2"]
@@ -145,8 +104,8 @@ func _build() -> void:
 	_build_sign("search_rescue", -survey_x)
 
 
-## One hanging leg: 1/2" tee (run front-to-back) tied under the corner tee, the 1/2"
-## pipe down into the box, then the two 24" box segments. Right leg (+X): red on top.
+## One leg: 1/2" tee tied under the corner tee, pipe down into the box, two box segments.
+## Right leg (+X) is red on top.
 func _build_leg(x: float, right: bool, frame: Node3D, pvc: Material, red: Material,
 		black: Material) -> void:
 	add_pipe(TEE12_OD, Vector3(x, LEG_TEE_Y, -TEE12_HALF), Vector3(x, LEG_TEE_Y, TEE12_HALF), pvc, frame, "LegTee")
@@ -161,8 +120,8 @@ func _build_leg(x: float, right: bool, frame: Node3D, pvc: Material, red: Materi
 	add_box(Vector3(BOX_W, BOX_SEG, BOX_W), Vector3(x, BOX_TOP - BOX_SEG * 1.5, 0), lower, frame, "BoxLower")
 
 
-## A 12x12 in sign hanging under the bar at x, front printed, back plain white, with a
-## 12" 1/2" stiffener behind its top and bottom edges. One label per printed icon.
+## 12x12 in sign under the bar at x, printed on the front, with a stiffener pipe behind
+## the top and bottom edges. One label per icon.
 func _build_sign(art: String, x: float) -> void:
 	var c := Vector3(x, SIGN_TOP - SIGN * 0.5, 0)
 	add_print(Vector2(SIGN, SIGN), c, ART + art + ".png", self, "Sign_" + art, SIGN_T,
@@ -171,7 +130,7 @@ func _build_sign(art: String, x: float) -> void:
 	var pz := -SIGN_T * 0.5 - LEG_OD * 0.5
 	for py in [SIGN_TOP - LEG_OD * 0.5, SIGN_TOP - SIGN + 0.3 * IN]:
 		add_pipe(LEG_OD, Vector3(x - SIGN * 0.5, py, pz), Vector3(x + SIGN * 0.5, py, pz), pvc, self, "SignPipe")
-	# Label anchor without meshes, so the icon labels don't tag the whole print.
+	# Mesh-less anchor so the icon labels don't tag the whole print.
 	var anchor := Node3D.new()
 	anchor.name = "Labels_" + art
 	anchor.position = c + Vector3(0, 0, SIGN_T * 0.5)

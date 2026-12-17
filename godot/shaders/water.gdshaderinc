@@ -1,13 +1,11 @@
-// Water model shared by the water volume pass, the surface and the pool tiles.
-// Values come from global shader parameters (project.godot [shader_globals]),
-// which scripts/underwater_env.gd sets per preset.
+// Water model shared by the volume pass, the surface and the pool tiles. The globals are
+// in project.godot [shader_globals] and set per preset by scripts/underwater_env.gd.
 //
 // Light reaching the camera through L metres of water:
 //   out = in * T + veil * (1 - T),   T = exp(-water_extinction * L)
-// water_extinction is the beam attenuation (absorption + scattering). veil is the
-// radiance of an infinitely long water path: light scattered into the line of sight.
-// Light coming down from the surface fades with water_kd per metre instead, which is
-// smaller than the beam attenuation because forward-scattered light still arrives.
+// water_extinction is absorption + scattering, veil is what an infinitely long water
+// path looks like. Light coming down fades with the smaller water_kd instead, since
+// forward-scattered light still arrives.
 
 global uniform float water_level;
 global uniform vec3 water_extinction;
@@ -52,9 +50,8 @@ vec2 water_hash2(vec2 p) {
 	return fract(sin(p) * 43758.5453);
 }
 
-// Distance to the nearest cell edge of an animated Voronoi pattern. Refraction through
-// a rippled surface bunches light into a net of bright lines; the cell edges stand in
-// for those lines.
+// Distance to the nearest cell edge of an animated Voronoi pattern. The edges stand in
+// for caustic lines.
 float caustic_edge(vec2 p, float t) {
 	vec2 ip = floor(p);
 	vec2 fp = fract(p);
@@ -77,17 +74,15 @@ float caustic_edge(vec2 p, float t) {
 	return f2 - f1;
 }
 
-// Multiplier on direct sunlight for a point `depth_path` metres (along the refracted
-// sun ray) below the surface. Averages to 1, so caustics move light around rather
-// than add it: cells get (1 - k) of the light and the lines the rest. Lines widen
-// with depth as the focus of the ripple lenses spreads, which lowers their peak.
+// Multiplier on direct sunlight `depth_path` metres down the refracted sun ray. Averages
+// to 1, so caustics move light around without adding any. Lines widen and dim with depth.
 float caustic_factor(vec3 world_pos, float depth_path, float time) {
 	if (caustic_strength <= 0.0 || depth_path <= 0.0) {
 		return 1.0;
 	}
 	// Where this point's sunlight came through the surface, in caustic cells.
 	vec2 s = (world_pos.xz + sun_dir_water.xz / max(sun_dir_water.y, 0.1) * (water_level - world_pos.y)) * caustic_scale;
-	// Bend the straight cell edges into the curved lines real caustics have.
+	// Curve the straight cell edges.
 	s += 0.25 * vec2(sin(s.y * 1.7 + time * 0.6), sin(s.x * 1.9 - time * 0.5));
 	float w = 0.03 + caustic_blur * depth_path;
 	float l = 1.0 - smoothstep(0.0, w, caustic_edge(s, time * 0.8));
@@ -95,23 +90,21 @@ float caustic_factor(vec3 world_pos, float depth_path, float time) {
 		float l2 = 1.0 - smoothstep(0.0, w, caustic_edge(s * 1.31 + vec2(17.3, 5.1), 2.0 - time * 0.6));
 		l = 0.5 * (l + l2);
 	}
-	// Mean of l over the pattern, measured numerically for these cells.
+	// Mean of l over the pattern, measured numerically.
 	float mean = 1.3 * w * (1.0 - 0.5 * w);
 	float k = clamp(caustic_strength * exp(-depth_path / 10.0), 0.0, 1.0);
 	return (1.0 - k) + k * l / mean;
 }
 
-// Downwelling diffuse light on a surface with world normal n, at the given depth.
-// Faces looking up get the full sky; vertical walls about half; floors seen from
-// below a little light scattered back up.
+// Diffuse light from above on a surface with world normal n. Up-facing gets all of it,
+// walls about half, down-facing a little backscatter.
 vec3 water_ambient_at(float depth, vec3 n) {
 	float up = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
 	return water_ambient * exp(-water_kd * max(depth, 0.0)) * mix(0.15, 1.0, up);
 }
 
-// Radiance coming down towards the water from direction dir (unit, pointing up, in
-// air) at surface point p. Indoors a white ceiling with a grid of lamp panels;
-// outdoors a sky that brightens towards the horizon, plus the sun.
+// Light coming down onto surface point p from direction dir (unit, pointing up, in air).
+// Indoors a ceiling with lamp panels, outdoors sky plus sun.
 vec3 above_water_radiance(vec3 p, vec3 dir) {
 	float up = max(dir.y, 0.0);
 	if (water_ceiling > 0.0) {

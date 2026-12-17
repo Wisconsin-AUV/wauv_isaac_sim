@@ -22,6 +22,7 @@ Install [Docker Desktop](https://www.docker.com/products/docker-desktop/),
 [QGroundControl](https://qgroundcontrol.com/). Then, from the repo root:
 
 ```sh
+git submodule update --init godot/addons/sensor_stream extern/godot-sensor-bridge
 ./sim.sh
 ```
 
@@ -48,6 +49,7 @@ docker compose exec sitl mavproxy.py --master tcp:127.0.0.1:5763
 | `--sitl docker` / `local` / `none` | SITL in Docker (default), from an ArduPilot build in `$ARDUPILOT_DIR` (default `~/ardupilot`), or none (the sub free-runs with thrusters off) |
 | `--viso` | EKF uses external nav (ZED odometry over MAVROS) like the real sub. Without it, SITL uses the compass for yaw and has no XY position, so MANUAL, STABILIZE and ALT_HOLD work but POSHOLD and GUIDED don't |
 | `--mavros` | also start MAVROS in the `wauv-mavros` container (topics under `/mavros/`, like auto_dev) |
+| `--ros-bridge` | also publish the ZED images, depth and camera_info as `/zed/zed_node/*` topics (container `godot-bridge`) |
 | `--pose-addr HOST:PORT` | extra pose v0 destinations |
 | `--no-godot` | headless |
 | `--build` | rebuild the Docker images |
@@ -60,13 +62,17 @@ QGroundControl ◀── udp 14550 ──┐
                                │ MAVProxy
 server.py ◀── udp 9002 JSON ──▶ ArduSub SITL (container "sitl") ◀── tcp 5762 ── MAVROS (container "wauv-mavros")
    │                                                              ◀── tcp 5763 ── MAVProxy console
-   ├── pose v0 udp 9100 ──▶ Godot
+   ├── pose v0 udp 9100 ──▶ Godot ── frame stream v0 tcp 9200 ──▶ SimSource, godot-bridge (ROS 2 /zed/zed_node/*)
    └── pose v0 on request, udp 9102 ◀──▶ anything in a container (send b"WSUB" once a second)
 ```
 
 `server.py` runs on the host. SITL is in a container on Docker's default bridge network and
 reaches the host as `host.docker.internal`. Host networking isn't used because on Docker
-Desktop it's a beta toggle. Port and format details are in `docs/handoff/PROTOCOLS.md`.
+Desktop it's a beta toggle. The exception is `godot-bridge`, which uses the Linux VM's host
+network and IPC: Fast DDS sends images through shared memory only between containers that
+share both. A ROS container that wants the images at full rate has to run the same way
+(`docker run --rm -it --network host --ipc host wauv-ros-portable`) or exec into
+`godot-bridge`. Port and format details are in `docs/handoff/PROTOCOLS.md`.
 
 ## auto_dev against the sim
 
@@ -85,7 +91,8 @@ These are the commands `./sim.sh` runs, for when you want each piece in its own 
 ```sh
 .venv/bin/python -m wauv_sim.server --backend mujoco       # physics; add --pose-addr for more receivers
 docker compose --profile portable up sitl                 # ArduSub 4.7.3 SITL + MAVProxy (always name the service)
-godot --path godot                                        # renderer
+godot --path godot                                        # renderer, streams the ZED on tcp 9200
+docker compose --profile portable up godot-bridge         # frame stream -> ROS 2 /zed/zed_node/* topics
 docker compose --profile portable run --rm ros-portable   # ROS 2 Humble + MAVROS shell, auto_dev at /workspace
 #   ros2 run mavros mavros_node --ros-args -p fcu_url:=tcp://sitl:5762 -p system_id:=255
 ```
@@ -112,6 +119,19 @@ water and depth hold breaks. `config/wauv_sitl.parm` sets the EKF origin to the 
 .venv/bin/python -m pytest tests                                   # physics, collisions, protocol; no SITL needed
 ./sim.sh --no-godot --pose-addr 127.0.0.1:9199 &                   # then, once SITL is up:
 .venv/bin/python tools/sitl_check.py                               # arms, dives, ALT_HOLD, flies every axis through SITL
+```
+
+## Real ZED SDK depth without the Jetson
+
+`tools/zed_sdk/runpod.py` rents a GPU on RunPod, replays an SVO2 through ZED SDK 5.1.2 with the
+robot's settings (NEURAL), downloads depth, confidence and the rectified pair, and terminates
+the pod.
+
+```sh
+export RUNPOD_API_KEY=...
+.venv/bin/python tools/zed_sdk/runpod.py ~/Downloads/run_20261120_224007_repaired.svo2 \
+    --calib factory=config/zed/SN59343135_factory.conf --calib water=config/zed/SN59343135_water.conf \
+    --frames 2200 2600 --every 5                                   # about 20 min, under $1
 ```
 
 ## Notes

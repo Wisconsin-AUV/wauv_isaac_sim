@@ -1,12 +1,11 @@
 extends Node3D
-## Loads a scenario (scenario v0 in docs/handoff/PROTOCOLS.md) and places its props.
+## Loads a scenario (scenario v0, docs/handoff/PROTOCOLS.md) and places its props.
 ##
-## scenarios/<name>.json lists props by type, world position (x forward, y left, z up,
-## metres) and yaw; scenarios/props.json says which Godot scene each type is. A type
-## missing from the catalog falls back to res://props/<type>.tscn, so a new prop can
-## be tried before it is catalogued.
+## scenarios/<name>.json lists props by type, world position (FLU, metres) and yaw.
+## scenarios/props.json maps types to scenes. Types missing from it fall back to
+## res://props/<type>.tscn.
 ##
-## User arg: --scenario=NAME (a file in scenarios/, or a path to a .json).
+## User arg: --scenario=NAME (a name in scenarios/ or a path to a .json).
 
 const PoseReceiverScript := preload("res://scripts/pose_receiver.gd")
 
@@ -61,14 +60,14 @@ func _ready() -> void:
 			prop.prop_type = type
 		var pos: Array = p.get("pos", [0, 0, 0])
 		prop.position = PoseReceiverScript.world_to_godot_position(pos[0], pos[1], pos[2])
-		# Yaw about world +z is yaw about Godot +Y (both counter-clockwise from above).
+		# World +z yaw is Godot +Y yaw, both CCW from above.
 		prop.rotation.y = deg_to_rad(float(p.get("yaw_deg", 0.0)))
 		add_child(prop)
 		props.append(prop)
 	print("[scenario] %s: %d props" % [path, props.size()])
 
 
-## Every labelled part of every prop (see prop.gd get_labels()).
+## Every labelled part of every prop (prop.gd get_labels()).
 func get_labels() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p in props:

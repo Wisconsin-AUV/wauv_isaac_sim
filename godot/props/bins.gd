@@ -1,25 +1,14 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 Task 3, Recon (Bins): the 3D PVC pipeline with four bins and two
-## magnetically activated lights.
+## RoboSub 2026 Task 3, Recon (bins): the 3D PVC pipeline with four bins and two lights.
 ##
-## A 1" schedule 40 PVC pipeline stands off the pool floor on three legs. Each leg is a
-## tee on the floor with two 6" feet, a vertical pipe and a tee on top whose run is a
-## short cross pipe across the pipeline. The pipeline is two straight halves of three
-## 8" pipes and two tees each; the halves are offset sideways by 2 x 4.375" at the middle
-## leg (a three-tee step) and slope up, gently from the low end to the middle (4" rise),
-## steeply from the middle to the high end (12" rise): the tees rotate on the cross
-## pipes. A tee in each half's run sends a 12" arm sideways to a tee with two 4" stubs
-## (a little bar) that, with the arm, carries a bin. The pipeline ends in a 12" pipe
-## beyond the cross tee at each end; each of those carries a light unit (a tee, a short
-## drop pipe and the clear enclosure with the LED ring).
+## 1" sch40 pipeline on three legs. Two straight halves, offset sideways at the middle
+## leg, sloping up 4" from the low end to the middle and 12" from the middle to the high
+## end. Each half has two 12" arms carrying a bin. Each end has a 12" extension with a
+## light unit on it.
 ##
-## Prop frame (Godot local, metres): the pipeline runs along Z, its LOW end toward +Z
-## (the front: a sub approaching a yaw-0 prop meets the low end and its light first,
-## and the light faces it); +X is to the right seen from the front.
-##
-## Origin: on the pool floor, directly under the middle leg (the centre of the middle
-## foot tee, dropped to the floor). That is the centre of the layout to within 1.2":
-## the pipeline spans 27.8" toward +Z (low end) and 25.4" toward -Z (high end).
+## Pipeline runs along Z, low end toward +Z (the front, so the sub meets the low end and
+## its light first). +X is right seen from the front. Origin is on the floor under the
+## middle leg.
 ##
 ##   (top view, +Z down the page = toward the front)
 ##               high end, light faces -Z
@@ -33,57 +22,17 @@ extends "res://scripts/prop.gd"
 ##                  T==J========= L-ext       (cross pipe at y 10.2"), leg 8"
 ##               low end, light faces +Z
 ##
-## Bins (as in Task03_Recon.png / Task03_Pipeline.png top views; Survey & Repair = fire,
-## Search & Rescue = blood drop): low half, first from the low end: blood drop on -X,
-## then fire on +X; high half, first from the middle: fire on -X, then blood drop on +X.
-## Print orientation follows the same views (image top toward -X in the low half; fire
-## top toward -Z and blood-drop top toward +Z in the high half).
-##
 ## Variants:
-##   ""            lights on: solid red (the light is red when armed, at run start)
-##   "lights_off"  lights off (after a team has triggered them / unpowered)
+##   ""            lights on (solid red, armed)
+##   "lights_off"  lights off
 ##
-## Labels: bin-fire and bin-blood_drop (the whole crate, insert and print), pipeline
-## (one box around all the PVC), pipeline_light (each light enclosure).
+## Labels: bin-fire, bin-blood_drop, pipeline (all the PVC), pipeline_light.
 ##
-## Sources:
-##   Handbook 2026 3.2.4 (hb.txt 1567-1632), figure p. 48-49: 3D PVC pipeline supported
-##     off the bottom, four bins on its sides (two per role, image inside), a light and a
-##     magnetic detector near each bin; Bin = "CleverMade Collapsible Milk Crate 25L",
-##     "Bin with insert"; vinyl print 12 x 12 in.
-##   Task03_PipelineBins.pdf (RoboNation, DKN 23 Mar 2026), BOM per task, all 1" sch40:
-##     18 tees; 8" x1 (low leg); 8" x6 (pipeline); 6" x6 (feet); 3" x4 (cross pipe leg
-##     tee to pipeline tee, two at the middle, one at each end); 12" x4 (bin arms);
-##     4" x8 (bin bar stubs); 12" x1 (middle leg); 24" x1 (high leg); 12" x2 (end
-##     extensions). Assembly read off its isometric, details A/B and the renders
-##     Task03_Recon.png, Task03_Pipeline.png, Task03_Recon_Mag.png.
-##   1" sch40 tee (Spears 401-010 data): centre to socket bottom 11/16", centre to end
-##     1-3/4", hub OD 1-5/8". Tee-to-tee centres = pipe length + 1.375".
-##   CleverMade 25L crate (clevermade.com product page): open 13.12 x 13.12 x 11 in,
-##     inside 12 x 12 x 10.68 in. Look (slate blue, black base, diamond lattice, handle
-##     and "CleverMade" on two faces, white corrugated insert) from Task03_Recon_actual.png.
-##   Official artwork Task3_Fire.svg / Task3_Blood.svg: 254 mm (10") page with a black
-##     border; the photo shows it on a larger white sheet, so the print is the 10" art
-##     centred on a 12 x 12 in white sheet (assets/props/bins/*.png).
-##   Light: github.com/robonation/Underwater-Magnetically-Activated-Light (ESP32-C3,
-##     TLV493D magnetometer, 16-LED WS2812 ring; red when armed, green while a magnet is
-##     held, flashing after the hold time) and its Component Mounting Plate drawing
-##     (108 x 120 mm acrylic plate inside the enclosure).
-##
-## Derived geometry (inches): foot tee centre 0.8125 up (hub on the floor); leg-top /
-## cross-pipe centres 10.19 (low), 14.19 (middle), 26.19 (high); pipeline halves
-## 3 x 9.375 = 28.125 long along the slope, so 27.84 (low) and 25.44 (high) horizontally;
-## pipeline axes at X = +4.375 (low half) and -4.375 (high half); end extension tee
-## 17.75 from the leg axis.
-##
-## Assumptions: the drawing's bins are 11" placeholder cubes; the real 13.12" crate is
-## centred where the placeholder is (9.1" out from the pipeline axis, over the arm, its
-## outer wall 2.3" beyond the stub bar) and rests on the bar. Only TWO lights are built,
-## one under each end extension, as in Task03_Recon_Mag.png (the handbook text says one
-## near each bin; the 2026 CAD shows two). Enclosure 130 x 130 x 85 mm, clear lid
-## facing outward along the pipeline (the Mag render's arrows), drop pipe 4", ring
-## 55 mm across: all scaled from the render. Insert: 4 mm white coroplast lining the
-## walls and floor. No weights or zip ties are modelled.
+## Sizes are from RoboNation's Task03_PipelineBins.pdf and renders, the 2026 handbook
+## (3.2.4) and the CleverMade 25L crate. The drawing's bins are 11" placeholder cubes, so
+## the real 13.12" crate is centred where the placeholder is. Only two lights, as in the
+## 2026 CAD (the handbook says one per bin). Enclosure and ring sizes are scaled off the
+## render.
 
 const IN_TEE_G := 0.6875 * IN     # tee centre to socket bottom (where the pipe stops)
 const TEE_HALF := 1.75 * IN       # tee centre to socket face
@@ -167,9 +116,8 @@ func _build() -> void:
 	add_label("pipeline", _meshes_aabb(_pipe_root), _pipe_root)
 
 
-## A tee on the pipeline (run along `run`) with a horizontal 12" arm toward `side` (+-X),
-## the bar tee and its 4" stubs, and the crate on top. `print_yaw` turns the print
-## about +Y (0: image top toward -Z).
+## Pipeline tee with a 12" arm toward `side` (+-X), the bar tee and stubs, and the crate.
+## `print_yaw` turns the print about +Y (0: image top toward -Z).
 func _bin_station(c: Vector3, run: Vector3, side: float, symbol: String, print_yaw: float) -> void:
 	var out := Vector3(side, 0, 0)
 	_tee(c, run.normalized(), out)
@@ -192,8 +140,7 @@ func _crate(pos: Vector3, symbol: String, print_yaw: float) -> void:
 	var white := mat(INSERT_WHITE, 0.6)
 	var h := CRATE * 0.5
 	var t := CRATE_WALL
-	# Floor (black base) and the four walls, each with its printed outside face. The
-	# handle faces look along Z (assumption: the drawing has no handles).
+	# Black base and four walls. Handle faces look along Z (the drawing has no handles).
 	add_box(Vector3(CRATE, 0.6 * IN, CRATE), Vector3(0, 0.3 * IN, 0), mat(CRATE_BLACK, 0.6), root)
 	var faces := [
 		[Vector3(0, 0, h - t * 0.5), 0.0, "crate_handle.png"],
@@ -209,18 +156,17 @@ func _crate(pos: Vector3, symbol: String, print_yaw: float) -> void:
 		add_box(Vector3(CRATE, CRATE_H, t), Vector3.ZERO, blue, w)
 		_quad(Vector2(CRATE, CRATE_H), Vector3(0, 0, t * 0.5 + 0.0005),
 				tex_mat("res://assets/props/bins/" + f[2], 0.55), w)
-		# Top rim lip, a little proud of the wall.
+		# Rim lip.
 		add_box(Vector3(CRATE + 0.2 * IN, 0.45 * IN, t + 0.2 * IN),
 				Vector3(0, CRATE_H * 0.5 - 0.225 * IN, 0.1 * IN), blue, w)
-		# Insert lining this wall.
 		add_box(Vector3(CRATE - 2 * t, CRATE_H - 1.0 * IN, INSERT_T),
 				Vector3(0, 0.3 * IN, -t * 0.5 - INSERT_T * 0.5), white, w)
-	# Insert floor, then the print on it, face up.
+	# Insert floor with the print face up on it.
 	var floor_y := 0.6 * IN
 	add_box(Vector3(CRATE - 2 * t, INSERT_T, CRATE - 2 * t), Vector3(0, floor_y + INSERT_T * 0.5, 0), white, root)
 	var p := Node3D.new()
 	p.position = Vector3(0, floor_y + INSERT_T + 0.001, 0)
-	p.rotation_order = EULER_ORDER_YXZ  # yaw * pitch: lay the panel face up, then turn it
+	p.rotation_order = EULER_ORDER_YXZ  # lay it face up, then yaw
 	p.rotation = Vector3(-PI * 0.5, deg_to_rad(print_yaw), 0)
 	root.add_child(p)
 	add_print(Vector2(PRINT, PRINT), Vector3.ZERO, "res://assets/props/bins/%s.png" % symbol, p, "Print", 0.0005)
@@ -228,8 +174,8 @@ func _crate(pos: Vector3, symbol: String, print_yaw: float) -> void:
 			Vector3(CRATE + 0.2 * IN, CRATE_H, CRATE + 0.2 * IN)), root)
 
 
-## 12" extension from the pipeline end tee `j` toward `side` (+-X), the light tee with
-## its drop pipe, and the enclosure beside the drop pipe, lid facing `facing` (+-Z).
+## 12" extension from end tee `j` toward `side` (+-X), the light tee and drop pipe, and
+## the enclosure with its lid facing `facing` (+-Z).
 func _light_unit(j: Vector3, side: float, facing: float) -> void:
 	var t := j + Vector3(side * EXT, 0, 0)
 	_pipe(j, t)
@@ -244,8 +190,7 @@ func _light_unit(j: Vector3, side: float, facing: float) -> void:
 	if facing < 0:
 		root.rotation.y = PI
 	add_child(root)
-	# Grey body with a clear lid on +Z (local); the ring sits behind the lid, so the
-	# lid is drawn as a pale panel and the ring just in front of it.
+	# Grey body, clear lid on local +Z. The lid is a pale panel with the ring drawn in front.
 	add_box(BOX - Vector3(0, 0, 0.012), Vector3(0, 0, -0.006), mat(ENCL_GREY, 0.5), root)
 	var on := variant != "lights_off"
 	var lid := mat(Color(0.70, 0.74, 0.76), 0.15)

@@ -3,8 +3,8 @@
 
     docker compose --profile run up sim-run
 
-Opens the pool stage (or a test scene), loads auv.usda, streams the ZED X Mini to the ZED SDK
-on port 30000 and runs physics in lockstep with ArduSub SITL (JSON, UDP 9002).
+Loads the pool (or a test scene) and auv.usda, streams the ZED X Mini to the ZED SDK on port 30000, and runs
+physics in lockstep with ArduSub SITL (JSON, UDP 9002).
 """
 import argparse
 import json

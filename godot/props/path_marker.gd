@@ -1,44 +1,24 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 path marker (handbook 3.2.8): an orange bar on two short PVC legs that
-## sits after a task and points at the next one (gate -> slalom, slalom -> bins).
+## RoboSub 2026 path marker: an orange bar on two short legs pointing from one task to
+## the next.
 ##
-## What it is, from RoboNation's "Rotated Path" SolidWorks set (PVC_1_Path, rotatePath,
-## PVC_1_MC_Flange, PVC_1_T_Thread, PVC_1_ThreadEnd; renders rotatedPath_top.PNG,
-## rotatedPath_angle.PNG, the handbook "Figure : Path marker"):
-## - Two identical 24 x 6 in plates with full-round ends (6 in wide, 18.00 in between
-##   end-circle centres, handbook figure dimension). They overlap at one end, end circle
-##   on end circle, and a bolt through the shared centre makes the pivot. An 8-hole
-##   circle (4 in bolt circle, 45 deg apart) at each end lets the second plate be bolted
-##   at 45 deg steps. Straight: 18 + 18 + 6 = 42 in long overall ("~4 ft").
-## - Covered with orange vinyl, #FF5F14 (fill of "PVC Orange.svg" and
-##   rotatedPath_covering_24.png, the 4:1 stadium cut sheet for the plates).
-## - Each plate stands on one leg 5.1 in in from its outer end-circle centre: a 1 in
-##   PVC flange (PVC_1_MC_Flange, ANSI 1 in: 4.25 in OD, 3.12 in bolt circle, the
-##   2.2 in square 4-hole pattern on the plate) under the plate, a vertical 1 in pipe,
-##   a male threaded adapter (hex) into the branch of a tee, and a 13.4 in long 1 in
-##   pipe foot lying across the plate on the floor.
+## Two 24x6 in round-ended plates overlapping at one end, bolted through the shared end
+## circle as a pivot, so the second plate can turn in 45 deg steps. Straight it's 42 in
+## long. Each plate stands on one leg: flange, 1 in riser, adapter into a tee, and a pipe
+## foot across the plate on the floor.
 ##
-## Origin: on the pool floor under the pivot (the shared end-circle centre; the middle
-## of the straight marker). The marker points along Godot -Z (world +x at yaw 0), so a
-## scenario's yaw_deg is the direction to the next task. The head plate (the one on top
-## at the pivot) runs from the pivot toward -Z; the tail plate runs back from the pivot.
+## Origin is on the floor under the pivot. The marker points along -Z, so a scenario's
+## yaw_deg is the direction to the next task. The head plate runs from the pivot toward
+## -Z and lies on top; the tail runs back toward +Z.
 ##
-## Variants (scenario "variant"):
-## - "" or "straight": both plates in line, as the handbook figure and text ("the path
-##   is a straight segment") describe. Default.
-## - "left_45" / "right_45": the rotatedPath render (one plate turned 45 deg at the
-##   pivot). The head plate still points along -Z; the tail comes in turned, so the path
-##   turns left / right by 45 deg as you follow it.
-## - "bend_<deg>": any bend, + = left (counter-clockwise from above).
+## Variants:
+##   "" or "straight"       both plates in line, as in the handbook (default)
+##   "left_45" / "right_45" tail turned 45 deg at the pivot, as in the rotatedPath render
+##   "bend_<deg>"           any bend, + = left
 ##
-## Measured off the renders (no dimensioned drawing of the legs exists): plate top
-## 13.8 in above the foot-pipe axis on both legs (solved from rotatedPath_angle.PNG with
-## the 1.315 in pipe as scale), so the plate top is ~14.4 in (0.37 m) off the floor,
-## +-0.5 in. Plate thickness 1/4 in is assumed (the render edge is 0.15-0.25 in).
-## Foot length 13.4 in from rotatedPath_top.PNG (scale: 6 in plate width). The head plate
-## sits one plate thickness higher than the tail (it lies on it at the pivot), so its
-## leg is that much longer. Fitting sizes (tee, adapter, flange hub) are typical 1 in
-## schedule 40 parts, not measured.
+## Plate shape and colour are from RoboNation's "Rotated Path" SolidWorks set and the 2026
+## handbook (3.2.8). Leg heights and foot length are measured off the renders, there's no
+## dimensioned drawing. Plate thickness and fitting sizes are guesses.
 
 const ORANGE := Color("#ff5f14")
 const PLATE_W := 6.0 * IN
@@ -63,8 +43,7 @@ func _build() -> void:
 	# Head plate: lies on top at the pivot and points along -Z.
 	var head := _plate(root, "Head", -1.0, TAIL_BOTTOM + PLATE_T, true)
 	head.rotation.y = 0.0
-	# Tail plate: runs back (+Z) from the pivot; turned by -bend so that following
-	# tail -> head turns by +bend (left when positive).
+	# Tail plate runs back (+Z), turned by -bend so following tail -> head turns by +bend.
 	var tail := _plate(root, "Tail", 1.0, TAIL_BOTTOM, false)
 	tail.rotation.y = deg_to_rad(-bend_deg)
 
@@ -82,8 +61,7 @@ func _plate(root: Node3D, node_name: String, s: float, bottom: float, on_top: bo
 	_cyl(PLATE_W * 0.5, PLATE_T, Vector3(0, yc, 0), orange, n, 40)
 	_cyl(PLATE_W * 0.5, PLATE_T, Vector3(0, yc, s * PLATE_C2C), orange, n, 40)
 
-	# Through-holes, drawn as dark dots on the top. The pivot-end holes are skipped: on the
-	# tail they're under the head plate, on the head they only show the tail's orange.
+	# Holes as dark dots on top. Pivot-end holes are skipped since they'd only show orange.
 	var top := bottom + PLATE_T + 0.0005
 	var dark := mat(Color(0.06, 0.06, 0.06), 0.9)
 	var outer := Vector3(0, top, s * PLATE_C2C)

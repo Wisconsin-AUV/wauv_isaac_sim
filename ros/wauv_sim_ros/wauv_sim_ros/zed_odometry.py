@@ -1,9 +1,8 @@
 """What the ZED's positional tracking would report for a sim body pose. No ROS.
 
-The ZED's tracking frame (RIGHT_HANDED_Z_UP_X_FWD, REFERENCE_FRAME.WORLD) starts at the
-camera, with z along gravity from the IMU and x along the camera's heading at the moment
-tracking starts. So roll and pitch are absolute but yaw and position are relative to the
-start: this module drops the world's yaw at the first pose and keeps its tilt.
+The ZED's tracking frame (RIGHT_HANDED_Z_UP_X_FWD, WORLD) starts at the camera with z up
+from the IMU and x along the starting heading. Roll and pitch are absolute, yaw and position
+are relative to the first pose.
 """
 
 import math
@@ -72,9 +71,8 @@ class ZedOdometry:
     Error model, all off by default:
       pos_noise   white noise on each position axis, m (1 sigma)
       rot_noise   white noise on each rotation axis, rad
-      pos_drift   random walk on position, m per sqrt(s); VSLAM drift grows like this
-      yaw_drift   heading drift, rad/s; it also swings the position estimate around the start,
-                  the way a VSLAM yaw error does
+      pos_drift   random walk on position, m per sqrt(s)
+      yaw_drift   heading drift, rad/s, which also swings position around the start
     """
 
     def __init__(self, mount=ZED_MOUNT, rng=None):
@@ -92,8 +90,8 @@ class ZedOdometry:
 
     def update(self, t, pos, quat_wxyz, pos_noise=0.0, rot_noise=0.0, pos_drift=0.0,
                yaw_drift=0.0, smoothing=0.5):
-        """Returns (position, quat_wxyz, lin_vel_world, ang_vel_body); velocities are in
-        the tracking frame and the camera frame respectively, both from finite differences."""
+        """Returns (position, quat_wxyz, lin_vel_world, ang_vel_body), velocities by finite
+        difference."""
         r_world = quat_to_matrix(*quat_wxyz)
         cam = np.asarray(pos, dtype=float) + r_world @ self.mount
         if self.origin is None:

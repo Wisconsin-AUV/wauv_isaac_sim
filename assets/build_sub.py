@@ -10,14 +10,12 @@ ZED_USD = "../extern/zed-isaac-sim/exts/sl.sensor.camera/data/usd/ZED_XM.usdc"
 # TODO mechanical
 MASS = 11.5
 INERTIA = (0.16, 0.16, 0.16)
-# ESTIMATE, not measured. Uniform-density volume centroid of every visible solid in
-# sub.usd (`convert_sub.py --estimate-com`), raw CAD units. x = 0 by symmetry. The CAD has
-# no battery in the battery tube: a 1-1.5 kg pack there would move the real CoM about
-# 1-2 cm aft (+y CAD) and 1-1.5 cm down. Replace with a measured CoM (hang test).
+# ESTIMATE: uniform-density centroid from `convert_sub.py --estimate-com`, CAD units.
+# The CAD has no battery, which would put the real CoM 1-2 cm aft (+y CAD) and ~1 cm down.
+# Replace with a measured CoM (hang test).
 COM_IN_CAD = (0.0, -0.0205, 0.036)
 CAD_SCALE = 1.0  # sub.usd is metres (metersPerUnit 1; a T200 is 0.113 m long in it)
-# sub.usd is Z up with forward = -Y (the ZED X Mini's front plate and the flat acrylic
-# end cap face -Y) and left = +X, so +90 deg about z turns it into FLU.
+# sub.usd is Z up, forward -Y, left +X, so +90 deg about z makes it FLU.
 CAD_ROT_Z = 90.0  # deg
 HULL_BOX = (0.457, 0.575, 0.254)
 HULL_CENTER = (0.0, 0.0, 0.0)

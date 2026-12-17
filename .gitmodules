@@ -2,3 +2,13 @@
 	path = extern/zed-isaac-sim
 	url = https://github.com/ababhhaa/zed-isaac-sim-underwater.git
 	branch = underwater
+[submodule "godot/addons/sensor_stream"]
+	path = godot/addons/sensor_stream
+	url = https://github.com/Wisconsin-AUV/godot-sensor-bridge.git
+	branch = addon
+[submodule "extern/godot-sensor-bridge"]
+	path = extern/godot-sensor-bridge
+	url = https://github.com/Wisconsin-AUV/godot-sensor-bridge.git
+[submodule "extern/krill-monorepo"]
+	path = extern/krill-monorepo
+	url = https://github.com/Wisconsin-AUV/krill-monorepo.git

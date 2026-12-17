@@ -1,18 +1,14 @@
 extends Node3D
-## The sub (team CAD, godot/assets/sub/sub.glb) + ZED X Mini stereo pair. Pure visual:
-## no Godot physics; main.gd sets this node's transform from the latest received pose.
+## The sub (assets/sub/sub.glb) and the ZED X Mini stereo pair. Visual only, main.gd
+## sets the transform from the newest pose.
 ##
-## Godot local axes of the sub (body FLU mapped): forward = -Z, left = -X, up = +Y.
-## The origin is the CoM (COM_IN_CAD in assets/build_sub.py, an estimate).
-## sub.glb comes from assets/convert_sub.py. It is loaded from disk at runtime, so a fresh
-## clone works without an editor import. If it is missing or a git-lfs pointer, a box
-## with the hull dimensions from assets/auv.usda (0.457 fwd x 0.575 lateral x 0.254 up)
-## and a red front marker stands in.
+## Local axes: forward = -Z, left = -X, up = +Y. Origin is the estimated CoM
+## (COM_IN_CAD in assets/build_sub.py). The glb is read from disk at runtime. If it's
+## missing or a git-lfs pointer, a hull-sized box with a red front marker stands in.
 
 const UnderwaterLit := preload("res://shaders/underwater_lit.gdshader")
 const MODEL_PATH := "res://assets/sub/sub.glb"
-## Visual layer (1-20) of the sub's own meshes. The ZED sits inside the enclosure behind
-## a flat port, so the eye cameras leave this layer out of their cull_mask.
+## Visual layer of the sub's meshes. The eye cameras skip it, the real ZED can't see the sub.
 const SUB_LAYER := 20
 const HULL_SIZE := Vector3(0.575, 0.254, 0.457)
 ## ZED mount from auv.usda: body FLU (0.2, 0, 0.05) -> Godot local (0, 0.05, -0.2).
@@ -48,7 +44,7 @@ func _ready() -> void:
 	sync_cameras()
 
 
-## sub.glb through GLTFDocument (load("res://...glb") needs an editor import first).
+## GLTFDocument instead of load(), which needs an editor import first.
 func _load_model() -> Node3D:
 	if not FileAccess.file_exists(MODEL_PATH):
 		push_warning("[sub] %s missing; using the placeholder box" % MODEL_PATH)
@@ -80,7 +76,7 @@ func _load_model() -> Node3D:
 	return root
 
 
-## Opaque CAD colour -> the underwater-lit shader, so the sub sits in the pool's light.
+## Opaque CAD colour on the underwater-lit shader, so the sub gets the pool's light.
 func _lit_mat(src: Material) -> Material:
 	var color := Color(0.6, 0.6, 0.6)
 	var roughness := 0.6
@@ -100,7 +96,7 @@ func _lit_mat(src: Material) -> Material:
 	return _materials[key]
 
 
-## Clear acrylic tube and front end cap: faint blue, see-through, both sides drawn.
+## Clear acrylic tube and front cap.
 func _acrylic_mat() -> Material:
 	if not _materials.has("acrylic"):
 		var m := StandardMaterial3D.new()
@@ -113,7 +109,7 @@ func _acrylic_mat() -> Material:
 	return _materials["acrylic"]
 
 
-## Placeholder: a box with the hull dimensions and a red front marker.
+## Placeholder box with a red front marker.
 func _build_box() -> Node3D:
 	var root := Node3D.new()
 	var hull_mat := StandardMaterial3D.new()
@@ -127,8 +123,7 @@ func _build_box() -> Node3D:
 	hull.material_override = hull_mat
 	root.add_child(hull)
 
-	# Heading marker: red stripe on top at the front, plus a red nose block below the
-	# camera line.
+	# Red stripe on top at the front and a red nose block below the camera.
 	var red := StandardMaterial3D.new()
 	red.albedo_color = Color(0.9, 0.1, 0.1)
 	red.emission_enabled = true
@@ -148,7 +143,7 @@ func _build_box() -> Node3D:
 	nose.name = "FrontMarkerNose"
 	nose.mesh = nose_mesh
 	nose.material_override = red
-	# Point the prism tip forward (-Z).
+	# Tip forward (-Z).
 	nose.rotation_degrees = Vector3(-90, 0, 0)
 	nose.position = Vector3(0, -0.09, -HULL_SIZE.z * 0.5 - 0.04)
 	root.add_child(nose)
@@ -157,7 +152,7 @@ func _build_box() -> Node3D:
 
 func _build_stereo() -> void:
 	var half_b := stereo_baseline * 0.5
-	# Left eye is toward body-left = Godot -X.
+	# Left eye toward -X.
 	_left_mount = _make_mount("ZedLeftMount", ZED_MOUNT + Vector3(-half_b, 0, 0))
 	_right_mount = _make_mount("ZedRightMount", ZED_MOUNT + Vector3(half_b, 0, 0))
 	left_viewport = _make_eye_viewport("ZedLeftViewport")
@@ -169,15 +164,14 @@ func _build_stereo() -> void:
 func _make_mount(node_name: String, pos: Vector3) -> Marker3D:
 	var m := Marker3D.new()
 	m.name = node_name
-	m.position = pos  # identity rotation: looks down -Z = body forward
+	m.position = pos  # looks down -Z, body forward
 	add_child(m)
 	return m
 
 
 func _make_eye_viewport(node_name: String) -> SubViewport:
-	# The SubViewport shares the main World3D (own_world_3d = false). A Camera3D
-	# under a SubViewport doesn't inherit the sub's transform (SubViewport isn't a
-	# Node3D), so sync_cameras() copies the mount transforms every frame.
+	# A camera under a SubViewport doesn't inherit the sub's transform, so
+	# sync_cameras() copies the mount transforms every frame.
 	var vp := SubViewport.new()
 	vp.name = node_name
 	vp.size = eye_resolution
@@ -189,14 +183,14 @@ func _make_eye_viewport(node_name: String) -> SubViewport:
 	cam.fov = eye_fov_deg
 	cam.near = eye_near
 	cam.far = eye_far
-	cam.cull_mask &= ~(1 << (SUB_LAYER - 1))  # the eyes look out through the port, not at the sub
+	cam.cull_mask &= ~(1 << (SUB_LAYER - 1))
 	cam.current = true
 	vp.add_child(cam)
 	add_child(vp)
 	return vp
 
 
-## Call after this node's transform changes so the eye cameras follow the sub.
+## Call after moving the sub so the eye cameras follow.
 func sync_cameras() -> void:
 	if left_camera:
 		left_camera.global_transform = _left_mount.global_transform

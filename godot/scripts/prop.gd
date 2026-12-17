@@ -1,29 +1,21 @@
 extends Node3D
-## Base for RoboSub props (godot/props/*.gd). A prop builds itself from primitives in
-## _build(), at real size, in metres.
+## Base for RoboSub props (godot/props/*.gd). A prop builds itself at real size, in
+## metres, in _build().
 ##
-## Prop frame. Godot local axes, same as the rest of the renderer: +Y up, and the
-## prop's front (the side a sub approaches from in a scenario at yaw 0) faces +Z.
-## In world terms (scenarios, props.json, server.py: x forward, y left, z up), the
-## front faces world -x, so a sub at the origin looking down +x sees the front of a
-## yaw-0 prop placed further along +x. Each prop's origin is documented in its script
-## and in scenarios/props.json ("origin").
+## Godot axes, +Y up, front faces +Z. That's world -x, so a sub at the origin looking down
+## +x sees the front of a yaw-0 prop ahead of it.
 ##
-## Labels for synthetic data (06): call add_label() for every part perception has a
-## class for. get_labels() gives each one as an oriented box in Godot world space,
-## and every mesh of a labelled part carries meta "wauv_label_id" for a segmentation
-## pass.
+## Call add_label() for every part perception has a class for. Meshes of a labelled part
+## get meta "wauv_label_id".
 ##
-## Extend with `extends "res://scripts/prop.gd"`. Class names (class_name) are avoided
-## on purpose: the global class cache only exists after the editor has scanned the
-## project, and a fresh clone is run straight from the command line.
+## Extend with `extends "res://scripts/prop.gd"`. No class_name, because the global class
+## cache doesn't exist on a fresh clone run from the command line.
 
 const UnderwaterLit := preload("res://shaders/underwater_lit.gdshader")
 
 const IN := 0.0254
 const FT := 0.3048
-## Outside diameters of schedule 40 PVC pipe by nominal size (inches), in metres.
-## Nominal size is not the diameter: 1/2" pipe is 0.840" across.
+## Sch40 PVC outside diameter by nominal size, in metres. 1/2" pipe is 0.840" across.
 const PVC_OD := {
 	"1/2": 0.840 * IN,
 	"3/4": 1.050 * IN,
@@ -34,8 +26,7 @@ const PVC_OD := {
 }
 const PVC_WHITE := Color(0.92, 0.92, 0.9)
 
-## Which version of the prop to build (e.g. the gate's sign sides). Set before the
-## prop enters the tree; scenario.gd sets it from the scenario's "variant".
+## Set before the prop enters the tree. scenario.gd sets it from the scenario's "variant".
 var variant := ""
 var prop_type := ""
 
@@ -53,8 +44,8 @@ func _build() -> void:
 	pass
 
 
-## Every labelled part as {class, id, prop, transform, size}: `transform` is the box's
-## centre and axes in Godot world space, `size` its full extent along those axes.
+## Every labelled part as {class, id, prop, transform, size}: an oriented box in Godot
+## world space, `transform` its centre and axes.
 func get_labels() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for l in _labels:
@@ -82,7 +73,7 @@ func add_label(cls: String, box: AABB, node: Node3D = null, meshes: Array = []) 
 	return id
 
 
-## Underwater-lit material of one colour; cached per colour/roughness/metallic.
+## Underwater-lit material of one colour, cached.
 func mat(color: Color, roughness := 0.7, metallic := 0.0) -> ShaderMaterial:
 	var key := "%s|%.3f|%.3f" % [color.to_html(), roughness, metallic]
 	if _materials.has(key):
@@ -96,7 +87,7 @@ func mat(color: Color, roughness := 0.7, metallic := 0.0) -> ShaderMaterial:
 	return m
 
 
-## Underwater-lit material with a texture (a printed image). `path` is res://.
+## Underwater-lit material with a texture.
 func tex_mat(path: String, roughness := 0.5, tint := Color.WHITE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = UnderwaterLit
@@ -109,7 +100,6 @@ func tex_mat(path: String, roughness := 0.5, tint := Color.WHITE) -> ShaderMater
 	return m
 
 
-## A box of `size` centred at `center` (prop-local Godot coords).
 func add_box(size: Vector3, center: Vector3, material: Material, parent: Node3D = null,
 		node_name := "") -> MeshInstance3D:
 	var mesh := BoxMesh.new()
@@ -117,7 +107,7 @@ func add_box(size: Vector3, center: Vector3, material: Material, parent: Node3D 
 	return _add(mesh, material, Transform3D(Basis.IDENTITY, center), parent, node_name)
 
 
-## A cylinder (pipe) of outside diameter `od` from point a to point b.
+## Pipe of outside diameter `od` from a to b.
 func add_pipe(od: float, a: Vector3, b: Vector3, material: Material, parent: Node3D = null,
 		node_name := "") -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
@@ -132,8 +122,7 @@ func add_pipe(od: float, a: Vector3, b: Vector3, material: Material, parent: Nod
 	return _add(mesh, material, Transform3D(basis, (a + b) * 0.5), parent, node_name)
 
 
-## A flat printed panel of `size` (width, height) facing +Z at `center`, showing the
-## image at `path`, optionally with a back face of `back` material.
+## Printed panel facing +Z at `center`, with `back` as the rest of the box.
 func add_print(size: Vector2, center: Vector3, path: String, parent: Node3D = null,
 		node_name := "", thickness := 0.003, back: Material = null) -> MeshInstance3D:
 	var root := add_box(Vector3(size.x, size.y, thickness), center,
@@ -160,8 +149,7 @@ func _add(mesh: Mesh, material: Material, xf: Transform3D, parent: Node3D, node_
 	return mi
 
 
-## Loads a PNG/JPG from disk so a fresh clone works before the editor has imported
-## anything; falls back to the imported resource.
+## Reads the PNG/JPG straight from disk so a fresh clone works before the editor imports it.
 static func load_texture(path: String) -> Texture2D:
 	if FileAccess.file_exists(path):
 		var bytes := FileAccess.get_file_as_bytes(path)

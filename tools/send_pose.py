@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Stream a fixed (or slowly yawing) sub pose to the Godot renderer, without the physics
-server. For looking at props and taking screenshots from a chosen viewpoint.
+"""Stream a fixed or slowly yawing sub pose to Godot without the physics server, for
+looking at props from a chosen viewpoint.
 
     .venv/bin/python tools/send_pose.py X Y Z YAW_DEG [--pitch DEG] [--seconds 20] \
         [--yaw-rate DEG_S] [--port 9100]

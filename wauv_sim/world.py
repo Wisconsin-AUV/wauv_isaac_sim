@@ -39,9 +39,8 @@ def _rot_z(yaw):
 
 
 def load_scenario(path, catalog_path=None):
-    """Read scenarios/<name>.json and turn every prop's local collision boxes into world boxes.
-    A bare name is looked up in the repo's scenarios/ folder. The catalog defaults to the
-    props.json next to the scenario."""
+    """Read a scenario and turn every prop's collision boxes into world boxes. A bare name is
+    looked up in scenarios/. The catalog defaults to the props.json next to the scenario."""
     if not os.path.exists(path) and not path.endswith(".json"):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         path = os.path.join(here, "scenarios", path + ".json")

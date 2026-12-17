@@ -1,7 +1,5 @@
-// Ordinary opaque material (colour or texture, roughness, metallic) lit the way the pool
-// tiles are: sunlight dimmed along its refracted path down from the surface and broken
-// up by caustics, and diffuse light from above that fades with depth. For props and
-// the sub, so they sit in the same light as the pool. scripts/prop.gd makes these.
+// Opaque material for props and the sub, lit the same way as the pool tiles (caustics,
+// light fading with depth). scripts/prop.gd makes these.
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -53,7 +51,7 @@ void light() {
 		}
 	}
 	DIFFUSE_LIGHT += l * (1.0 - metallic);
-	// Cheap Blinn-Phong highlight so wet plastic and metal catch the light.
+	// Cheap Blinn-Phong highlight.
 	vec3 h = normalize(VIEW + LIGHT);
 	float shin = exp2(10.0 * (1.0 - roughness) + 1.0);
 	SPECULAR_LIGHT += l * pow(clamp(dot(NORMAL, h), 0.0, 1.0), shin) * (shin + 8.0) / 25.0

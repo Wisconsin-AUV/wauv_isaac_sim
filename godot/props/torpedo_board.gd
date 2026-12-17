@@ -1,64 +1,27 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 Task 4, Deploy (Torpedoes): the torpedo board.
+## RoboSub 2026 Task 4, Deploy (torpedoes): the torpedo board.
 ##
-## A 2 ft x 2 ft corrugated-plastic board with the vinyl print on its front, four round
-## openings cut through it, zip-tied inside a square 1/2" PVC frame that stands on the
-## pool floor on two legs (1/2" pipe telescoped into 1" pipe). Two horizontal 1/2" struts
-## stick forward (+Z, toward the sub) from tees on the legs, under the board.
+## 2x2 ft coroplast board with the print on the front and four round openings, inside a
+## square 1/2" PVC frame standing on two legs. Two struts stick forward (+Z) under it.
 ##
-## Origin: centre of the board's FRONT face (the printed surface), print centre. The
-## board runs from z = 0 back to z = -BOARD_T; the frame's pipe axes lie in the board's
-## mid-plane (z = -BOARD_T/2), the board sitting inside the frame's clear opening.
-## The leg bottoms (pool floor) are FLOOR_Y = -0.880 m below the origin, so in a 7 ft
-## pool the origin goes at world z = -2.134 + 0.880 = -1.254.
+## Origin is the centre of the printed front face. The board runs from z = 0 back to
+## -BOARD_T, the frame's pipe axes in its mid-plane. The floor is at floor_y (-0.880 m),
+## so in a 7 ft pool the origin goes at world z = -1.254.
 ##
-## Variants (the two official prints; same frame, same hole sizes, symbols swapped):
-##   "ver1" (default)  Task4_ver1: top row fire, small opening, fire truck; large opening
-##                     under the fire (left); bottom row ambulance, small opening, blood
-##                     drop over a large opening (bottom right).
-##   "ver2"            Task4_ver2: blood drop / large opening top left, ambulance top
-##                     right; fire truck bottom left, fire / large opening bottom right.
-##                     This is the layout on the drawing and handbook figure.
-## Openings: large ones under fire and blood drop (handbook: "larger opening (fire,
-## blood)"), small ones in the same row as and next to the fire truck / ambulance.
-## Labels: torpedo_board (the 24" panel), torpedo_hole-<symbol> for each opening, its box
-## the outer edge of the printed red ring (the marked target), board-thick.
+## Variants (same frame and holes, symbols swapped):
+##   "ver1" (default)  large openings under fire (top left) and blood drop (bottom right)
+##   "ver2"            large openings under blood drop (top left) and fire (bottom right),
+##                     the layout on the drawing and handbook figure
+## Small openings sit next to the fire truck and ambulance.
+## Labels: torpedo_board, and torpedo_hole-<symbol> for each opening out to the red ring.
 ##
-## Sources:
-##   Handbook 2026 3.2.5 (hb.txt 1633-1689) and figure p. 51: vertical board, images on
-##     the front, two sizes of opening, 2 ft x 2 ft corrugated plastic backing, vinyl
-##     print; far 1 ft (0.3 m) / farther 1.5 ft (0.46 m).
-##   Official artwork Task4_ver1.svg / Task4_ver2.svg (RoboNation): page 609.6 mm square
-##     = the board. Hole centres and ring radii are taken straight from the SVG (mm from
-##     the top-left corner, below). Red rings: large 6.00" outer / 5.00" inner diameter,
-##     small 5.00" / 3.99". The cut follows the ring's INNER edge, so the red ring stays
-##     on the board around each opening (assumption: the drawing/handbook render shows
-##     the rings but doesn't model the cut).
-##   Task04_Deploy.pdf (RoboNation, DKN 23 May 2026), BOM per board:
-##     4x 1/2" pipe 24.5"   frame sides, top and bottom bars
-##     6x 1/2" tee          4 frame corners + 2 leg tees (Detail A)
-##     2x 1/2" pipe 1.5"    nipple, bottom corner tee to leg tee
-##     2x 1/2" pipe 10"     leg, from the leg tee down into the 1" pipe
-##     2x 1" pipe 18"       leg sleeve, standing on the floor
-##     2x 1/2" pipe 18"     strut, forward from the leg tee's branch
-##   Scaled from the drawing (no dimensions printed; its views are ~43 px/in at 600 dpi,
-##   calibrated on the 18" pipes and the 24" board), checked against the handbook render:
-##     frame pipe centre-to-centre 25.3" (24.5" + two tee offsets of 0.4"); tee body
-##     1.1" OD, 1.27" centre to socket face (Detail A, 1:6); leg tee centre 2.54" under
-##     the bottom corner tee (fittings butt, the 1.5" nipple hidden in the sockets); top
-##     of the 1" sleeve 1.45" under the leg tee centre (so ~9" of the 10" pipe is inside
-##     it); strut end 18.4" in front of the frame plane (Detail A: 0.4" + 18").
-##     Corner tees: top ones run along the bar with the outer socket left open and the
-##     branch down; bottom ones run vertical with the branch inward; leg tees run
-##     vertical with the branch forward (side view puts the strut on the front side,
-##     third-angle projection, and the isometric agrees).
-##
-## Assumptions: board 4 mm coroplast, white back; white sch40 PVC (the CAD is grey);
-## the strut ends (0.467 m in front of the print) look like the "farther" 1.5 ft marks,
-## nothing marks "far"; no weights, anchors or zip ties drawn, so none modelled.
+## Hole positions and ring radii are from the official Task4_ver1/ver2 SVGs. The cut
+## follows each ring's inner edge so the red ring stays on the board. Frame sizes are
+## scaled off RoboNation's Task04_Deploy.pdf, which prints no dimensions. The strut ends
+## land near the handbook's 1.5 ft "farther" mark.
 
 const BOARD := 24.0 * IN          # 609.6 mm, the print page
-const BOARD_T := 0.004            # 4 mm corrugated plastic (common coroplast)
+const BOARD_T := 0.004            # 4 mm coroplast
 const FRAME_CC := 25.3 * IN       # frame pipe centre to centre, both ways
 const TEE_OD := 1.1 * IN
 const TEE_HALF := 1.27 * IN       # tee centre to socket face
@@ -126,8 +89,8 @@ func _build_board(holes: Array, print_path: String) -> void:
 	var zf := 0.0
 	var zb := -BOARD_T
 
-	# Square tile around each opening, triangulated as a ring; the rest of the board is
-	# cut into rectangles on the grid of all tile edges.
+	# A square tile around each opening, triangulated as a ring. The rest of the board is
+	# rectangles on the grid of tile edges.
 	var xs := [-w, w]
 	var ys := [-w, w]
 	var tiles: Array[Rect2] = []

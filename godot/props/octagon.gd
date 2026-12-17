@@ -1,55 +1,24 @@
 extends "res://scripts/prop.gd"
-## RoboSub 2026 Task 5 "Restore" octagon (handbook 3.2.6): a 1/2 in PVC octagon floating
-## on the surface, with 12 x 12 in vinyl prints hanging from it facing inward (compass,
-## hammer & wrench, life ring, SOS), and the task's acoustic pinger on the floor near
-## the middle. The resupply table, items and baskets in the middle are a separate prop.
+## RoboSub 2026 Task 5, Restore: the floating octagon.
 ##
-## Origin: the octagon's centre at the water surface, so a scenario places it at world
-## z = 0. The pinger sits on the pool floor 2.134 m (7 ft, Woollett) below the origin.
-## Flats face +-X and +-Z (as in the drawing's plan view); side 0 is the front (+Z, world
-## -x at yaw 0) and sides count counter-clockwise from above (side 2 is +X, side 4 the
-## back, side 6 -X).
+## 1/2" PVC octagon floating at the surface with 12x12 in prints hanging from each side
+## facing in, and the pinger on the floor. The resupply table is its own prop.
 ##
-## Sources:
-## - Task05_Octagon.pdf, BOM "O" (one octagon): 8 x "Oct" 1/2 in pipe 45.00 in + 8 x
-##   1/2 in 45 deg elbows; no floats are drawn (air-filled glued pipe floats by itself).
-##   Side between elbow centres = 45.00 + 2 x 0.31 in (typical 1/2 in sch-40 45 deg ell
-##   centre-to-socket-bottom, not drawn) = 45.63 in, so across flats is 110.2 in
-##   (2.80 m) on the pipe centrelines and across corners 119.2 in (3.03 m). The
-##   handbook's "9 ft (2.7 m) diameter" is therefore the across-flats size (across
-##   corners would be ~10 ft); the plan view measures 2.37 x the side across flats,
-##   confirming flats, not corners.
-## - Task05_Restore.pdf sheet 2, BOM "V" (one hanging image, "2*4*3 total"): print
-##   Task05_OctagonImage (12 x 12 in, the handbook's 305 x 305 mm vinyl print) plus two
-##   12.00 in 1/2 in pipes along one edge. The SolidWorks assembly
-##   (Task05_OctagonChoice.SLDASM, read from its XML component tree) uses the pipe's
-##   "Weight" configuration: the pipes are a weight bar on the bottom edge that keeps
-##   the print hanging flat. 2*4*3 = 24 prints for 3 octagons = 8 per octagon, i.e. one
-##   per side, two of each image.
-## - Artwork: box "Official images" Task5_Survey/Repair/Search/Rescue.png (304.8 mm
-##   square SVGs, white background, thin black cut line). The SolidWorks decals
-##   (Task5_compass/Tools/ringBuoy/sos.p2d) point at task5_survey/repair/search/
-##   rescue.png, so compass = Survey, hammer_pick (hammer & wrench) = Repair,
-##   life_ring = Search, sos = Rescue.
+## Origin is the octagon's centre at the surface, so scenarios put it at world z = 0. The
+## floor is 2.134 m below. Flats face +-X and +-Z. Side 0 is the front (+Z), sides count
+## counter-clockwise from above (2 is +X, 4 the back, 6 -X).
 ##
-## Assumptions (not in any drawing): the prints hang from the inner face of the pipe
-## with their top edge at the pipe centreline, centred on each side; the pair of weight
-## pipes clamps the bottom edge, one on each face. The pipe floats with its centre
-## ~5 mm under the surface (air-filled 1/2 in sch-40: 0.22 kg/m of PVC vs 0.36 kg/m
-## displaced, plus ~0.05 kg per hanging image). The order of the images around the
-## octagon is not given anywhere; the default puts each image on two opposite sides.
-## The pinger is generic (a 2.5 in dark housing on a weighted base; RoboNation's
-## pinger hardware isn't specified), placed 0.85 m from the centre on the back-right
-## diagonal so it clears the resupply table's skids. The drawing's two "Hook" poles
-## (10 ft arm with a tee handle) are deck tools for handling the octagon, not modelled,
-## and neither is any anchor line.
+## Variants: letters c (compass), t (hammer_pick), l (life ring), s (SOS), - (none) give
+## the image on sides 0..7.
+##   "" or "repeat"  "ctlsctls", each image on two opposite sides (default)
+##   "paired"        "ccttllss", each image on two adjacent sides
+##   "single"        "c-t-l-s-", one of each on every other side
+##   "order_<8>"     any arrangement, e.g. "order_lsctlsct"
 ##
-## Variants (scenario "variant"): the letters c (compass), t (tools = hammer_pick),
-## l (life ring), s (SOS) and - (no image) give the image on sides 0..7.
-## - "" or "repeat": "ctlsctls", each image on two opposite sides. Default.
-## - "paired": "ccttllss", each image on two adjacent sides.
-## - "single": "c-t-l-s-", one of each on every other side (the handbook text lists four).
-## - "order_<8 letters>": any arrangement, e.g. "order_lsctlsct".
+## Sizes are from RoboNation's Task05_Octagon.pdf and Task05_Restore.pdf. The handbook's
+## 9 ft is across flats (2.80 m on the pipe centrelines). The image order, how the prints
+## hang and the pinger are guesses. The pinger sits on the back-right diagonal to clear
+## the table's skids.
 
 const SIDE_PIPE := 45.00 * IN         # BOM "Oct" cut length
 const ELL_G := 0.31 * IN              # 45 deg ell centre to socket bottom (typical)
@@ -115,8 +84,7 @@ func _frame(frame: Node3D) -> void:
 		var a := _corner(k - 1)
 		var b := _corner(k)
 		add_pipe(od, a, b, white, frame, "Side%d" % k)
-	# 45 deg elbows: a socket hub along each pipe from the corner, and a ball to close
-	# the outside of the bend.
+	# 45 deg elbows: a hub along each pipe and a ball on the outside of the bend.
 	var hub := ELL_HUB
 	for k in 8:
 		var c := _corner(k)
@@ -149,7 +117,7 @@ func _image(k: int, symbol: String, tex: String) -> void:
 	add_label("role_sign-" + symbol,
 		AABB(Vector3(-PRINT * 0.5, -PRINT * 0.5, -PRINT_T * 0.5 - 0.001),
 			Vector3(PRINT, PRINT, PRINT_T + 0.002)), print_mesh)
-	# Weight bar: the two 12 in pipes clamp the bottom edge, one on each face.
+	# Weight bar: two 12 in pipes clamping the bottom edge.
 	var wy := FLOAT_Y - PRINT + od * 0.5
 	var white := mat(PVC_WHITE, 0.5)
 	for s in [-1.0, 1.0]:
@@ -173,8 +141,7 @@ func _pinger(p: Node3D) -> void:
 	add_pipe(0.5 * IN, Vector3(1.25 * IN, plate.y + 1.5 * IN, 0), Vector3(1.9 * IN, plate.y + 1.5 * IN, 0), steel, p, "Gland")
 
 
-## Bounding box of every mesh under `root`, in `root`'s own local space (what
-## add_label() wants when it is given `root` as the node).
+## Bounding box of every mesh under `root`, in `root`'s local space.
 func _bounds(root: Node3D) -> AABB:
 	var box := AABB()
 	var first := true

@@ -1,10 +1,8 @@
 // The water surface at y = water_level.
-// From below: rippled normals; inside Snell's window (about 48.6 deg from straight up)
-// the world above shows through, refracted and squeezed; outside it the surface is a
-// mirror (total internal reflection) of the pool below. The camera-to-surface water
-// path is applied here because this draws after the water volume pass.
-// From above: a Fresnel reflection of the sky blended over the (already attenuated)
-// water.
+// From below: Snell's window (48.6 deg from straight up) shows the world above, outside
+// it total internal reflection of the pool. Applies its own camera-to-surface water
+// path since it draws after the volume pass.
+// From above: Fresnel reflection of the sky over the water.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -22,7 +20,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// Slope of a sum of travelling waves; d(height)/dx, d(height)/dz.
+// Slope of a sum of travelling waves: d(height)/dx, d(height)/dz.
 vec2 ripple_slope(vec2 p, float t, int n) {
 	vec2 g = vec2(0.0);
 	float len = ripple_length;
@@ -61,8 +59,7 @@ void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD;
 	vec2 g = ripple_slope(wpos.xz, TIME, water_quality > 0 ? 7 : 3);
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-	// The mirror image only follows the longer waves: the short ones would scatter a
-	// thin pipe's reflection into per-pixel sparkle that a real camera averages out.
+	// The reflection only uses the long waves. Short ones turn thin pipes into sparkle.
 	vec2 g_lo = ripple_slope(wpos.xz, TIME, 3);
 	vec3 n_lo = normalize(vec3(-g_lo.x, 1.0, -g_lo.y));
 	vec3 i = normalize(wpos - cam);
@@ -70,7 +67,7 @@ void fragment() {
 	if (cam.y < water_level) {
 		vec3 col;
 		vec3 t = refract(i, -n, WATER_IOR);
-		// Mirror image of the pool, used for the reflected part everywhere.
+		// Reflection of the pool.
 		vec3 refl = water_veil;
 		if (water_quality > 0) {
 			vec3 r = reflect(i, -n_lo);
@@ -87,11 +84,11 @@ void fragment() {
 		if (dot(t, t) < 1e-6) {
 			col = refl;  // total internal reflection
 		} else {
-			// Fresnel for water to air, Schlick on the angle in air.
+			// Schlick Fresnel, water to air, on the angle in air.
 			float cos_t = clamp(t.y, 0.0, 1.0);
 			float f = 0.02 + 0.98 * pow(1.0 - cos_t, 5.0);
 			vec3 above = above_water_radiance(wpos, t);
-			// Geometry above the water (the deck) along the refracted ray, if on screen.
+			// Geometry above the water along the refracted ray, if on screen.
 			vec2 uv = screen_of(wpos + t * 3.0, VIEW_MATRIX, PROJECTION_MATRIX);
 			if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
 				vec3 hit = world_at(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);

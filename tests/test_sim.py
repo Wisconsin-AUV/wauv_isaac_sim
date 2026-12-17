@@ -22,8 +22,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DT = 1 / 240
 
 # ArduSub VECTORED_6DOF mixer (AP_Motors6DOF.cpp): roll, pitch, yaw, throttle, forward, lateral.
-# Commands are in ArduSub's sense: +roll right side down, +pitch nose up, +yaw clockwise from
-# above, +throttle up, +lateral right.
+# ArduSub signs: +roll right side down, +pitch nose up, +yaw clockwise from above, +lateral right.
 MIXER = np.array([
     [0, 0, 1, 0, -1, 1], [0, 0, -1, 0, -1, -1], [0, 0, -1, 0, 1, 1], [0, 0, 1, 0, 1, -1],
     [1, -1, 0, -1, 0, 0], [-1, -1, 0, -1, 0, 0], [1, 1, 0, -1, 0, 0], [-1, 1, 0, -1, 0, 0],

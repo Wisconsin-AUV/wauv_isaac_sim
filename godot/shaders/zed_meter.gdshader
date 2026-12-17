@@ -1,7 +1,5 @@
-// Auto-exposure meter. Draws into a 1x1 HDR viewport that is never cleared, so
-// blending with `response` gives an exponential moving average of the log mean
-// colour of the raw eye image. zed_sensor.gdshader reads it back for exposure and
-// white balance.
+// Auto-exposure meter. Draws into a never-cleared 1x1 HDR viewport, so blending with
+// `response` gives a moving average of the raw eye's log mean colour. Read by zed_sensor.
 shader_type canvas_item;
 render_mode blend_mix;
 

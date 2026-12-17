@@ -1,14 +1,11 @@
-"""Stands in for the ZED's visual odometry in the portable sim, and drives /clock.
+"""Fake ZED visual odometry for the portable sim, and /clock.
 
-Reads pose v0 from server.py (docs/handoff/PROTOCOLS.md) and publishes what auto_dev's
-yolo_detector.publish_pose() publishes on the real sub: nav_msgs/Odometry on
-/mavros/odometry/out, frame_id 'odom', child_frame_id 'base_link', the camera's pose
-relative to where tracking started, with covariance and twist. MAVROS forwards it to
-ArduSub as external navigation.
+Reads pose v0 from server.py and publishes what auto_dev's yolo_detector.publish_pose()
+does on the real sub: nav_msgs/Odometry on /mavros/odometry/out, odom -> base_link, relative
+to where tracking started. MAVROS forwards it to ArduSub as external nav.
 
-Pose comes in one of two ways:
-  pose_sub:=HOST:PORT   send b"WSUB" there and read the replies (the default inside the
-                        ros-portable container, from $WAUV_POSE_SUB)
+Pose input:
+  pose_sub:=HOST:PORT   subscribe with b"WSUB" (default in ros-portable, from $WAUV_POSE_SUB)
   pose_port:=9101       listen for pushed packets (server.py --pose-addr 127.0.0.1:9101)
 
 Testing the gate_task's 5 s odometry-loss handoff:
@@ -56,8 +53,7 @@ class SimOdometry(Node):
         self.declare_parameter('pose_port', 9101)
         self.declare_parameter('topic', '/mavros/odometry/out')
         self.declare_parameter('publish_clock', True)
-        # Launch arguments arrive as YAML, so `odom_dropout_after:=45` is an integer; these
-        # take either and are read through num().
+        # Launch args arrive as YAML, so `odom_dropout_after:=45` is an int. Read through num().
         number = ParameterDescriptor(dynamic_typing=True)
         self.declare_parameter('pos_noise', 0.0, number)      # m
         self.declare_parameter('rot_noise', 0.0, number)      # rad
@@ -65,10 +61,8 @@ class SimOdometry(Node):
         self.declare_parameter('yaw_drift', 0.0, number)      # rad / s
         self.declare_parameter('dropout', False)
         self.declare_parameter('dropout_after', -1.0, number)  # sim seconds; < 0 never
-        # The ZED SDK's Pose.twist is documented as "in the reference frame" (WORLD here),
-        # while MAVROS reads Odometry twist as in child_frame_id and rotates it into body
-        # FRD for ArduSub. 'body' is what MAVROS expects; 'world' copies the SDK as
-        # yolo_detector passes it through, to see what the EKF does with that.
+        # The ZED SDK gives twist in WORLD, MAVROS expects it in child_frame_id (body).
+        # 'world' copies what yolo_detector passes through on the real sub.
         self.declare_parameter('twist_frame', 'body')
 
         self.odom_pub = self.create_publisher(Odometry, self.get_parameter('topic').value, 10)
@@ -122,8 +116,7 @@ class SimOdometry(Node):
             if self.last_seq is not None and not seq_newer(seq, self.last_seq):
                 if ((self.last_seq - seq) & 0xFFFFFFFF) < 1000:
                     continue   # reordered or duplicate
-                # server.py restarted: its clock starts at 0 again, so ROS time jumps back
-                # and nodes on use_sim_time should be restarted too
+                # server.py restarted and ROS time jumps back; restart use_sim_time nodes too
                 self.get_logger().warn('pose seq jumped back: server.py restarted, '
                                        'odometry restarts from the new pose')
                 self.zed.reset()
@@ -140,7 +133,7 @@ class SimOdometry(Node):
             self.clock_pub.publish(Clock(clock=stamp(t)))
 
         # Keep integrating through a dropout so the pose comes back where the sub really is,
-        # as VSLAM relocalising would, rather than where it was when the dropout began.
+        # like VSLAM relocalising.
         position, q, lin_world, ang_body = self.zed.update(
             t, pos, quat, num('pos_noise'), num('rot_noise'),
             num('pos_drift'), num('yaw_drift'))
@@ -173,8 +166,8 @@ class SimOdometry(Node):
         tw.linear.x, tw.linear.y, tw.linear.z = (float(v) for v in lin)
         tw.angular.x, tw.angular.y, tw.angular.z = (float(v) for v in ang)
 
-        # The ZED reports covariances of a few mm and a few mrad when tracking is good.
-        # Floors keep the EKF from treating noise-free sim odometry as infinitely certain.
+        # The ZED reports a few mm / mrad when tracking is good. Floors keep the EKF from
+        # trusting noise-free sim odometry completely.
         pos_var = max(num('pos_noise'), 0.005) ** 2
         rot_var = max(num('rot_noise'), 0.002) ** 2
         msg.pose.covariance = diagonal([pos_var] * 3 + [rot_var] * 3)

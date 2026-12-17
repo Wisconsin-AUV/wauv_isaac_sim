@@ -1,6 +1,6 @@
 extends Node
-## --fly: drive the sub around with the keyboard and mouse instead of the physics
-## server, to look at a scene. Network poses are ignored while it's on.
+## --fly: drive the sub with keyboard and mouse instead of the server. Network poses
+## are ignored.
 ##
 ##   W/S forward/back   A/D left/right   Space/E up   Ctrl/Q down
 ##   mouse or arrow keys turn and pitch (click to grab the mouse, Esc to let go)
@@ -43,7 +43,7 @@ func step(delta: float) -> void:
 	_pitch = clampf(_pitch + (float(Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_DOWN)))
 		* turn_rate * delta, -1.4, 1.4)
 	_sub.rotation = Vector3(_pitch, _yaw, 0.0)
-	# Move in the sub's heading but keep up/down vertical, like a sub holding depth.
+	# Move along the heading, up/down stays vertical.
 	var heading := Basis(Vector3.UP, _yaw)
 	var v := Vector3(
 		float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
@@ -52,7 +52,7 @@ func step(delta: float) -> void:
 		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	var s := speed * (fast_multiplier if Input.is_key_pressed(KEY_SHIFT) else 1.0)
 	var p := _sub.position + heading * v * s * delta
-	# Stay in the pool: 50 x 25 m, floor at -2.134, a little under the surface.
+	# Stay in the pool.
 	p.x = clampf(p.x, -12.2, 12.2)
 	p.z = clampf(p.z, -24.7, 24.7)
 	p.y = clampf(p.y, -1.95, -0.1)
