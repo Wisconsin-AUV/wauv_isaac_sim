@@ -1,0 +1,25 @@
+#!/bin/bash
+# Mesh and solve.  ./Allrun   or   N=4 STL=/path/to.stl ./Allrun
+cd "${0%/*}" || exit 1
+set -e
+N=${N:-8}
+STL=${STL:-../sub.stl}
+export HWLOC_COMPONENTS=-gl   # stops mpirun hanging on desktops
+
+mkdir -p constant/triSurface
+cp -f "$STL" constant/triSurface/sub.stl
+sed -i "s/^numberOfSubdomains .*/numberOfSubdomains $N;/" system/decomposeParDict
+
+surfaceFeatureExtract                            > log.surfaceFeatureExtract 2>&1
+blockMesh                                        > log.blockMesh 2>&1
+decomposePar -force                              > log.decomposePar.mesh 2>&1
+mpirun -np $N snappyHexMesh -parallel -overwrite > log.snappyHexMesh 2>&1
+reconstructParMesh -constant                     > log.reconstructParMesh 2>&1
+rm -rf processor*
+checkMesh                                        > log.checkMesh 2>&1 || true
+
+rm -rf 0 && cp -r 0.orig 0
+potentialFoam -writephi                          > log.potentialFoam 2>&1
+decomposePar -force                              > log.decomposePar 2>&1
+mpirun -np $N simpleFoam -parallel               > log.simpleFoam 2>&1
+echo "done: $(grep -a -m1 -o 'nCells:[0-9]*' constant/polyMesh/owner)"

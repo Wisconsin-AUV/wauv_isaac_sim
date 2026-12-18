@@ -1,0 +1,15 @@
+[0-9]*/
+!0.orig/
+processor*/
+**/constant/polyMesh/
+**/constant/triSurface/
+**/constant/extendedFeatureEdgeMesh/
+postProcessing/
+dynamicCode/
+VTK/
+log.*
+*.foam
+badFaces
+illegalFaces
+sub_rotated.stl
+runs/
