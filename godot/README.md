@@ -30,7 +30,7 @@ Optional user args go after `--`:
 | `--zed-camera=PATH` | krill camera.json the ZED eyes take their FOV and baseline from (default `config/zed_camera.json`) |
 | `--zed-vfov=DEG` | override the ZED eyes' vertical FOV (default from the camera.json, 44.22) |
 | `--zed-debug` | print the auto exposure's scene mean and gain every 2 s |
-| `--stream-port=9200` | frame stream TCP port, see [Sensor streaming](#sensor-streaming) |
+| `--stream-port=9200` | frame stream TCP port, see [Sensor streaming](#sensor-streaming). `./sim.sh` passes 9201 and serves 9200 itself, with the depth its `--depth` asks for |
 | `--no-stream` | don't open the frame stream |
 
 

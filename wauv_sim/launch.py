@@ -5,6 +5,8 @@
     ./sim.sh --sitl local             use an ArduPilot checkout instead of Docker ($ARDUPILOT_DIR)
     ./sim.sh --mavros                 also run MAVROS in the ros-portable container (wauv-mavros)
     ./sim.sh --ros-bridge             also publish the ZED images as ROS 2 topics (godot-bridge)
+    ./sim.sh --depth neural           depth matched from the two rendered eyes, as the robot's camera
+                                      does it (needs a good GPU); --depth exact is Godot's own, untouched
     ./sim.sh --no-godot               headless
     ./sim.sh -- --view=chase          everything after -- goes to Godot (see godot/README.md)
 
@@ -26,7 +28,9 @@ COMPOSE = ["docker", "compose", "--profile", "portable"]
 MAVROS_CONTAINER = "wauv-mavros"
 SITL_HOME = "33.810313,-118.393867,0,0"     # keep in step with docker/sitl_entrypoint.sh
 
-COLORS = {"server": "36", "sitl": "33", "godot": "35", "mavros": "32", "bridge": "34", "sim": "1"}
+COLORS = {"server": "36", "sitl": "33", "godot": "35", "mavros": "32", "bridge": "34", "depth": "96", "sim": "1"}
+STREAM_PORT = 9200      # where the frame stream's readers connect
+GODOT_PORT = 9201       # where Godot serves it when the depth relay is in between
 _print_lock = threading.Lock()
 
 
@@ -137,6 +141,13 @@ def main(argv=None):
     ap.add_argument("--ros-bridge", action="store_true",
                     help="publish Godot's frame stream as /zed/zed_node/* topics (godot-bridge container)")
     ap.add_argument("--no-godot", action="store_true")
+    ap.add_argument("--depth", choices=["camera", "neural", "exact"], default="camera",
+                    help="the depth stream. camera: Godot's depth with a stereo camera's range limits, noise, "
+                         "ragged edges and holes (config/depth_camera.json). neural: matched from the two eyes "
+                         "by a learned stereo network, like the real camera; needs requirements-neural.txt "
+                         "and a good GPU. exact: Godot's depth as rendered. Default: camera")
+    ap.add_argument("--depth-set", action="append", default=[], metavar="KEY=VALUE",
+                    help="one depth camera setting for this run, e.g. noise_m_at_1m=0.003 (see wauv_sim/depth_camera.py)")
     ap.add_argument("--backend", choices=["simple", "mujoco"], default="mujoco")
     ap.add_argument("--scenario")
     ap.add_argument("--spawn", nargs=3, metavar=("X", "Y", "Z"))
@@ -234,6 +245,18 @@ def main(argv=None):
         if exe is None:
             say("sim", "Godot not found (set GODOT=/path/to/godot); running without the renderer")
         else:
+            if args.depth != "exact" and "--no-stream" not in godot_args:
+                # Readers still connect to :9200. Godot moves out of the way and the relay
+                # serves its stream there with the depth replaced.
+                port = next((a.split("=", 1)[1] for a in godot_args if a.startswith("--stream-port=")), None)
+                if port is None:
+                    port = str(GODOT_PORT)
+                    godot_args = [*godot_args, f"--stream-port={port}"]
+                relay_cmd = [sys.executable, "-u", "-m", "wauv_sim.depth_relay", "--depth", args.depth,
+                             "--source", f"127.0.0.1:{port}", "--port", str(STREAM_PORT)]
+                for item in args.depth_set:
+                    relay_cmd += ["--set", item]
+                children.append(Child("depth", relay_cmd, env=env))
             # Turn off App Nap, which throttles Godot while its window is hidden. Cocoa reads
             # this pair from argv, Godot ignores it.
             nap = ["-NSAppSleepDisabled", "YES"] if platform.system() == "Darwin" else []
@@ -250,7 +273,9 @@ def main(argv=None):
         for c in children:
             if c is not server and not c.alive() and c.tag not in reported:
                 reported.add(c.tag)
-                note = "the sim keeps running" if c is godot else "server.py falls back to free-run"
+                note = ("the sim keeps running" if c is godot
+                        else f"nothing serves the frame stream on :{STREAM_PORT}" if c.tag == "depth"
+                        else "server.py falls back to free-run")
                 say("sim", f"{c.tag} exited ({c.proc.returncode}); {note}")
         time.sleep(0.2)
 

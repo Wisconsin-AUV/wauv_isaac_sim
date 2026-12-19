@@ -50,6 +50,8 @@ docker compose exec sitl mavproxy.py --master tcp:127.0.0.1:5763
 | `--viso` | EKF uses external nav (ZED odometry over MAVROS) like the real sub. Without it, SITL uses the compass for yaw and has no XY position, so MANUAL, STABILIZE and ALT_HOLD work but POSHOLD and GUIDED don't |
 | `--mavros` | also start MAVROS in the `wauv-mavros` container (topics under `/mavros/`, like auto_dev) |
 | `--ros-bridge` | also publish the ZED images, depth and camera_info as `/zed/zed_node/*` topics (container `godot-bridge`) |
+| `--depth camera` / `neural` / `exact` | what the depth stream carries: Godot's depth with a stereo camera's faults (default), depth matched from the two rendered eyes by a learned stereo network, or Godot's depth untouched. See [Depth](#depth) |
+| `--depth-set KEY=VALUE` | one depth camera setting for this run, e.g. `--depth-set noise_m_at_1m=0.003` |
 | `--pose-addr HOST:PORT` | extra pose v0 destinations |
 | `--no-godot` | headless |
 | `--build` | rebuild the Docker images |
@@ -62,7 +64,7 @@ QGroundControl ◀── udp 14550 ──┐
                                │ MAVProxy
 server.py ◀── udp 9002 JSON ──▶ ArduSub SITL (container "sitl") ◀── tcp 5762 ── MAVROS (container "wauv-mavros")
    │                                                              ◀── tcp 5763 ── MAVProxy console
-   ├── pose v0 udp 9100 ──▶ Godot ── frame stream v0 tcp 9200 ──▶ SimSource, godot-bridge (ROS 2 /zed/zed_node/*)
+   ├── pose v0 udp 9100 ──▶ Godot ── frame stream v0 tcp 9201 ──▶ depth relay ── tcp 9200 ──▶ SimSource, godot-bridge (ROS 2 /zed/zed_node/*)
    └── pose v0 on request, udp 9102 ◀──▶ anything in a container (send b"WSUB" once a second)
 ```
 
@@ -73,6 +75,46 @@ network and IPC: Fast DDS sends images through shared memory only between contai
 share both. A ROS container that wants the images at full rate has to run the same way
 (`docker run --rm -it --network host --ipc host wauv-ros-portable`) or exec into
 `godot-bridge`. Port and format details are in `docs/handoff/PROTOCOLS.md`.
+
+## Depth
+
+Godot knows the depth of every pixel exactly, and the robot's stereo camera doesn't. `--depth`
+picks what readers of the frame stream get as depth. The images are the same in all three.
+
+| `--depth` | depth is | costs |
+|---|---|---|
+| `camera` (default) | Godot's depth through a model of the stereo camera (`wauv_sim/depth_camera.py`): right on average, with the camera's range limits, noise, ragged edges and holes | about 5 ms of one CPU core a frame at 640x360, 20 ms at 1280x720 |
+| `neural` | worked out from the two rendered eyes by the learned stereo matcher krill uses (`krill_worker.neural_depth`), the way the real camera gets it | most of a good GPU, which the renderer also wants: about 8 frames a second on an M1 Max. Needs `.venv/bin/pip install -r requirements-neural.txt` |
+| `exact` | Godot's depth as rendered | nothing |
+
+With `camera` or `neural`, Godot serves its stream on tcp 9201 and `wauv_sim/depth_relay.py`
+serves it on 9200 with the depth replaced, so readers connect where they always did. The relay
+reads from Godot only while something is reading from it. `neural` doesn't use Godot's depth, so
+it also works with the compatibility renderer, which has none.
+
+Pixels without depth are marked the way the camera marks them: `nan` for no depth, `+inf` for
+too far (and where nothing was drawn), `-inf` for too close. `exact` only ever has `+inf`.
+
+The camera model's settings are in `config/depth_camera.json`. `--depth-set KEY=VALUE` changes
+one for a run. Sizes in pixels are the real sensor's, 1920 across, and scale to the stream.
+
+| setting | default | |
+|---|---|---|
+| `min_range_m`, `max_range_m` | 0.3, 10 | nearer is `-inf`, farther is `+inf` |
+| `noise_m_at_1m` | 0.0015 | standard deviation of the depth error at 1 m. It grows with range squared, as a disparity error does: 4 cm at 5 m, 15 cm at 10 m |
+| `noise_fine`, `noise_blob_px`, `noise_hold` | 0.4, 60, 0.8 | the share of the noise that changes from pixel to pixel; the rest is in blotches this size that keep this much of themselves from frame to frame |
+| `edge_gap_px` | 4 | width of the band with no depth on the far side of each depth step |
+| `edge_jitter_px` | 2 | how far depth edges wander from the image's, changing every few frames |
+| `step_ratio` | 1.3 | a depth step is where disparity changes by this ratio |
+| `occlusion_holes`, `occlusion_noise` | 0.5, 3 | of what the right eye can't see (left of anything near, and the frame's left edge), the share with no depth, and how many times noisier the rest is |
+| `holes` | 0.04 | share of pixels with no depth at any range, in blobs |
+| `holes_from_m`, `holes_full_m` | 8, 12 | past the first the holes grow, to everything at the second: far water hides what there is to match |
+| `hole_px`, `hole_hold` | 50, 0.9 | size of the blobs, and how much of themselves they keep from frame to frame |
+| `baseline_m` | 0.0499 | distance between the eyes |
+| `seed` | 0 | the same seed and frames give the same depth |
+
+Setting `noise_m_at_1m`, `edge_gap_px`, `edge_jitter_px`, `occlusion_holes` and `holes` to 0 and
+`holes_from_m` past `max_range_m` leaves only the range limits.
 
 ## auto_dev against the sim
 
@@ -91,7 +133,8 @@ These are the commands `./sim.sh` runs, for when you want each piece in its own 
 ```sh
 .venv/bin/python -m wauv_sim.server --backend mujoco       # physics; add --pose-addr for more receivers
 docker compose --profile portable up sitl                 # ArduSub 4.7.3 SITL + MAVProxy (always name the service)
-godot --path godot                                        # renderer, streams the ZED on tcp 9200
+godot --path godot -- --stream-port=9201                  # renderer, streams the ZED on tcp 9201
+.venv/bin/python -m wauv_sim.depth_relay --depth camera   # 9201 -> 9200 with the camera's depth (skip both for exact)
 docker compose --profile portable up godot-bridge         # frame stream -> ROS 2 /zed/zed_node/* topics
 docker compose --profile portable run --rm ros-portable   # ROS 2 Humble + MAVROS shell, auto_dev at /workspace
 #   ros2 run mavros mavros_node --ros-args -p fcu_url:=tcp://sitl:5762 -p system_id:=255
